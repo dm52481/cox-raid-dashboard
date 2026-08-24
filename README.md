@@ -2,9 +2,9 @@
 
 A browser-only Chambers of Xeric analytics dashboard for RuneLite `raid-data-tracker` data.
 
-## Version 5 — Persistence and performance
+## Version 6 — GitHub Pages release/deployment
 
-This version no longer requires the Python localhost server, Windows executable, installer, or `/api/*` endpoints. The dashboard is a static site made of `index.html` and the JavaScript modules in `js/`.
+This version is ready to deploy directly to GitHub Pages. It remains a browser-only static site with no Python server, Windows executable, installer, backend API, or hosted raid-data storage. The GitHub Actions workflow validates the application and deploys only the production site files to GitHub Pages after successful pushes to `main`.
 
 ### How it works
 
@@ -31,6 +31,7 @@ tests/
   test_persistence.js
   test_raid_parser.js
 .github/workflows/ci.yml
+.nojekyll
 ```
 
 ## Local testing
@@ -51,7 +52,7 @@ node tests/test_filesystem.js
 node tests/test_persistence.js
 ```
 
-GitHub Actions runs the browser parser, filesystem, and persistence tests and verifies that the runtime contains no `/api/*` or `fetch()` dependency.
+GitHub Actions runs the browser parser, filesystem, and persistence tests, verifies that the runtime contains no `/api/*` or `fetch()` dependency, stages only `index.html` plus the three JavaScript runtime modules, and deploys that artifact to GitHub Pages after successful non-PR runs.
 
 ## Current limitation
 
@@ -67,6 +68,22 @@ The old desktop application's RuneLite Boss Kills screenshot matching has not ye
 - Cached dashboard data can be shown even when the browser requires the user to renew folder permission.
 - Choosing a different RuneLite folder clears the previous folder handle and raid cache.
 
-## Next milestone
+## GitHub Pages deployment
 
-- GitHub Pages deployment and public-release documentation.
+The repository includes a Pages-ready workflow at `.github/workflows/ci.yml`. On pushes to `main`, it:
+
+1. Runs all browser-side tests and syntax checks.
+2. Creates a minimal `_site` artifact containing only the production dashboard files.
+3. Configures GitHub Pages.
+4. Uploads the site artifact.
+5. Deploys it to the `github-pages` environment.
+
+### One-time GitHub setup
+
+After pushing this version to GitHub, open **Repository Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. The next successful push to `main` (or a manual run of the workflow) will publish the site.
+
+For a normal project repository, GitHub.com serves the site at `https://<username>.github.io/<repository>/`. All runtime asset paths are relative, so the dashboard works from a repository subpath without hard-coding the repository name.
+
+### Optional custom domain
+
+A custom domain is not required. If you add one later, configure it under **Settings → Pages → Custom domain** and configure the corresponding DNS records with your DNS provider. Do not rely on adding only a `CNAME` file to configure the domain in GitHub.
