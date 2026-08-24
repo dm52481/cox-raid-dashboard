@@ -62,11 +62,21 @@
     };
   }
 
+  async function selectionFromDirectory(directory){
+    const found=await findRaidLog(directory);
+    return {
+      directory,
+      fileHandle:found.handle,
+      relativePath:found.relativePath,
+      directoryName:directory.name||'Selected folder'
+    };
+  }
+
   async function readRaidLog(selection){
     if(!selection || !selection.fileHandle)throw new Error('No RuneLite folder is connected.');
     const file=await selection.fileHandle.getFile();
     return file;
   }
 
-  return Object.freeze({RAID_FILE,KNOWN_PATHS,supported,fileAtPath,findRaidLog,chooseRaidFolder,readRaidLog});
+  return Object.freeze({RAID_FILE,KNOWN_PATHS,supported,fileAtPath,findRaidLog,chooseRaidFolder,selectionFromDirectory,readRaidLog});
 });

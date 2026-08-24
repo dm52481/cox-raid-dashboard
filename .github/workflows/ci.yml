@@ -28,10 +28,14 @@ jobs:
       - name: Test browser filesystem adapter
         run: node tests/test_filesystem.js
 
+      - name: Test IndexedDB persistence helpers
+        run: node tests/test_persistence.js
+
       - name: Check JavaScript syntax
         run: |
           node --check js/raid-parser.js
           node --check js/filesystem.js
+          node --check js/persistence.js
 
       - name: Verify browser-only runtime
         shell: bash
@@ -40,3 +44,4 @@ jobs:
           test -f index.html
           test -f js/raid-parser.js
           test -f js/filesystem.js
+          test -f js/persistence.js

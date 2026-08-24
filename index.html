@@ -542,9 +542,12 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 
 <script src="js/raid-parser.js"></script>
 <script src="js/filesystem.js"></script>
+<script src="js/persistence.js"></script>
 <script>
 // Browser-only runtime. No local backend endpoints are required.
 let BROWSER_FOLDER_SELECTION=null;
+let SAVED_DIRECTORY_HANDLE=null;
+let RAID_CACHE=null;
 let DATA=[];
 const $=id=>document.getElementById(id);const state={sortKey:"date",sortDir:-1};const playerLootState={sortKey:"purples",sortDir:-1};let statsPeriod="all";let rollingTeamSize="all";let statsMode="all";let purpleReceiver="all";
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -603,20 +606,51 @@ function normalizeRaid(raw={}){
   };
 }
 
-// Browser-only data-source boundary. The selected RuneLite log is read directly
-// with the File System Access API and parsed by raid-parser.js.
-async function loadRaids(){
-  if(!BROWSER_FOLDER_SELECTION)throw new Error("Choose a RuneLite folder before loading raid data.");
-  const file=await CoxFileSystem.readRaidLog(BROWSER_FOLDER_SELECTION);
-  const parsed=await CoxRaidParser.parseRaidLogFile(file);
+// Browser-only data-source boundary with IndexedDB caching.
+// Unchanged logs reuse cached Raid[]; append-only logs parse only new bytes.
+async function parseFullRaidFile(file){
+  const text=await file.text();
+  const parsed=CoxRaidParser.parseRaidLogText(text);
   return {
     raids:(parsed.records||[]).map(normalizeRaid),
-    meta:{
-      recordCount:parsed.recordCount??(parsed.records||[]).length,
-      skippedLines:parsed.skippedLines??0,
-      source:BROWSER_FOLDER_SELECTION.relativePath
-    }
+    skippedLines:parsed.skippedLines??0,
+    trailingNewline:/\r?\n$/.test(text)
   };
+}
+
+async function loadRaids(){
+  if(!BROWSER_FOLDER_SELECTION)throw new Error("Choose or reconnect a RuneLite folder before refreshing raid data.");
+  const file=await CoxFileSystem.readRaidLog(BROWSER_FOLDER_SELECTION);
+  const fingerprint=CoxPersistence.fingerprintFile(file);
+  const prefixSignature=await CoxPersistence.filePrefixSignature(file);
+  const cached=RAID_CACHE;
+
+  if(cached && CoxPersistence.sameFingerprint(cached.fingerprint,fingerprint)){
+    return {
+      raids:(cached.raids||[]).map(normalizeRaid),
+      meta:{recordCount:(cached.raids||[]).length,skippedLines:cached.skippedLines||0,source:BROWSER_FOLDER_SELECTION.relativePath,cacheMode:"cached"}
+    };
+  }
+
+  let raids,skippedLines,trailingNewline,cacheMode="full parse";
+  if(cached && CoxPersistence.isAppendCandidate(cached.fingerprint,fingerprint,cached.trailingNewline,cached.prefixSignature===prefixSignature)){
+    const appendedText=await file.slice(cached.fingerprint.size).text();
+    const parsed=CoxRaidParser.parseRaidLogText(appendedText);
+    const appended=(parsed.records||[]).map(normalizeRaid);
+    raids=[...(cached.raids||[]).map(normalizeRaid),...appended];
+    skippedLines=(cached.skippedLines||0)+(parsed.skippedLines||0);
+    trailingNewline=/\r?\n$/.test(appendedText);
+    cacheMode=`incremental · ${appended.length} new`;
+  }else{
+    const full=await parseFullRaidFile(file);
+    raids=full.raids;
+    skippedLines=full.skippedLines;
+    trailingNewline=full.trailingNewline;
+  }
+
+  RAID_CACHE={fingerprint,prefixSignature,raids,skippedLines,trailingNewline,source:BROWSER_FOLDER_SELECTION.relativePath,directoryName:BROWSER_FOLDER_SELECTION.directoryName};
+  try{await CoxPersistence.saveRaidCache(RAID_CACHE);}catch(e){console.warn('Unable to persist raid cache:',e);}
+  return {raids,meta:{recordCount:raids.length,skippedLines,source:BROWSER_FOLDER_SELECTION.relativePath,cacheMode}};
 }
 
 function showBrowserSetupError(message){
@@ -626,11 +660,28 @@ function showBrowserSetupError(message){
   el.hidden=!message;
 }
 
+async function activateDirectory(directory,{requestPermission=false}={}){
+  let permission=await CoxPersistence.queryReadPermission(directory);
+  if(permission!=="granted" && requestPermission)permission=await CoxPersistence.requestReadPermission(directory);
+  if(permission!=="granted")return false;
+  BROWSER_FOLDER_SELECTION=await CoxFileSystem.selectionFromDirectory(directory);
+  SAVED_DIRECTORY_HANDLE=directory;
+  try{await CoxPersistence.saveDirectoryHandle(directory);}catch(e){console.warn('Unable to remember folder:',e);}
+  $("browserSetupOverlay").classList.remove("open");
+  return true;
+}
+
 async function connectBrowserFolder(){
   try{
     showBrowserSetupError("");
+    if(SAVED_DIRECTORY_HANDLE){
+      const restored=await activateDirectory(SAVED_DIRECTORY_HANDLE,{requestPermission:true});
+      if(restored){await loadData();return;}
+    }
     const selection=await CoxFileSystem.chooseRaidFolder();
     BROWSER_FOLDER_SELECTION=selection;
+    SAVED_DIRECTORY_HANDLE=selection.directory;
+    try{await CoxPersistence.saveDirectoryHandle(selection.directory);}catch(e){console.warn('Unable to remember folder:',e);}
     $("browserSetupOverlay").classList.remove("open");
     await loadData();
   }catch(e){
@@ -642,14 +693,36 @@ async function connectBrowserFolder(){
   }
 }
 
+async function chooseDifferentFolder(){
+  SAVED_DIRECTORY_HANDLE=null;
+  BROWSER_FOLDER_SELECTION=null;
+  RAID_CACHE=null;
+  try{await CoxPersistence.clearDirectoryHandle();await CoxPersistence.clearRaidCache();}catch(e){console.warn('Unable to clear saved folder:',e);}
+  await connectBrowserFolder();
+}
+
 function renderDashboard(){
   populate();
   renderStats();
   render();
 }
 
+function renderCachedData(cache){
+  if(!cache || !Array.isArray(cache.raids) || !cache.raids.length)return false;
+  DATA=cache.raids.map(normalizeRaid);
+  renderDashboard();
+  const when=cache.savedAt?new Date(cache.savedAt).toLocaleString():"an earlier visit";
+  $("source").textContent=`Cached local data · ${cache.directoryName||"RuneLite folder"}/${cache.source||"raid_tracker_data.log"}`;
+  $("shotDiagnostics").textContent=`${DATA.length} cached records · saved ${when} · reconnect folder to check for new raids`;
+  $("shotDiagnostics").classList.add("warn");
+  $("liveText").textContent="Cached";
+  $("browserSetupOverlay").classList.remove("open");
+  return true;
+}
+
 async function loadData(){
   if(!BROWSER_FOLDER_SELECTION){
+    if(RAID_CACHE && renderCachedData(RAID_CACHE))return;
     $("liveText").textContent="Choose folder";
     $("source").textContent="No RuneLite folder connected.";
     return;
@@ -659,10 +732,11 @@ async function loadData(){
     const loaded=await loadRaids();
     DATA=loaded.raids;
     $("source").textContent=`Local folder · ${BROWSER_FOLDER_SELECTION.directoryName}/${loaded.meta.source}`;
-    $("shotDiagnostics").textContent=`${loaded.meta.recordCount} records · ${loaded.meta.skippedLines} skipped line(s) · read-only browser access · no upload`;
+    $("shotDiagnostics").textContent=`${loaded.meta.recordCount} records · ${loaded.meta.skippedLines} skipped line(s) · ${loaded.meta.cacheMode} · local IndexedDB cache`;
     $("shotDiagnostics").classList.remove("warn");
     renderDashboard();
     $("liveText").textContent="Live · updated "+new Date().toLocaleTimeString();
+    $("connectBrowserFolder").textContent="Change RuneLite Folder";
     $("error").hidden=true;
   }catch(e){
     $("error").textContent=e&&e.message?e.message:String(e);
@@ -670,6 +744,39 @@ async function loadData(){
     $("liveText").textContent="Data error";
   }
 }
+
+async function initializeBrowserState(){
+  if(!CoxFileSystem.supported()){
+    const msg="Folder access is not supported by this browser. Use a current Chromium-based browser such as Chrome or Edge.";
+    showBrowserSetupError(msg);
+    $("connectBrowserFolder").disabled=true;
+    $("browserSetupChoose").disabled=true;
+    $("liveText").textContent="Unsupported browser";
+    return;
+  }
+
+  try{
+    if(CoxPersistence.supported()){
+      RAID_CACHE=await CoxPersistence.getRaidCache();
+      SAVED_DIRECTORY_HANDLE=await CoxPersistence.getDirectoryHandle();
+    }
+  }catch(e){console.warn('Unable to restore local persistence:',e);}
+
+  if(SAVED_DIRECTORY_HANDLE){
+    try{
+      const restored=await activateDirectory(SAVED_DIRECTORY_HANDLE,{requestPermission:false});
+      if(restored){await loadData();return;}
+    }catch(e){console.warn('Saved folder could not be restored:',e);}
+    if(RAID_CACHE)renderCachedData(RAID_CACHE);
+    $("connectBrowserFolder").textContent="Reconnect RuneLite Folder";
+    $("browserSetupChoose").textContent="Reconnect saved folder";
+    return;
+  }
+
+  if(RAID_CACHE)renderCachedData(RAID_CACHE);
+  else $("liveText").textContent="Choose folder";
+}
+
 function filtered(){const q=$("search").value.trim().toLowerCase(),p=$("player").value,sp=$("special").value,sz=$("size").value,mode=$("mode").value,from=$("dateFrom").value,to=$("dateTo").value,only=$("specialOnly").checked;
 return DATA.filter(r=>{const e=r.specialLootEntries||[],hay=[r.kc,...e.flatMap(x=>[x.name,x.receiver]),...(r.lootList||[]).map(x=>x.name)].join(" ").toLowerCase();if(q&&!hay.includes(q))return false;if(p&&!e.some(x=>x.receiver===p))return false;if(sp&&!e.some(x=>x.name===sp))return false;if(sz&&String(r.teamSize)!==sz)return false;if(mode==="cm"&&!r.challengeMode)return false;if(mode==="reg"&&r.challengeMode)return false;if(only&&!e.length)return false;if(from&&dateOnly(r.date)<from)return false;if(to&&dateOnly(r.date)>to)return false;return true}).sort((a,b)=>{let av=a[state.sortKey],bv=b[state.sortKey];if(typeof av==="string"||typeof bv==="string")return String(av||"").localeCompare(String(bv||""))*state.sortDir;return((+av||0)-(+bv||0))*state.sortDir})}
 function specialHtml(e){return e.length?e.map(x=>`<div class="loot-with-icon ${x.kind==="kit"?"kit":x.kind==="dust"?"dust":"purple"}">${lootIconHtml(x.name,true)}<span>${esc(x.name)}</span></div>`).join(""):'<span class="muted">—</span>'}
@@ -1346,18 +1453,16 @@ $("purpleReceiverSelect").addEventListener("change",()=>{
   purpleReceiver=$("purpleReceiverSelect").value;
   renderStats();
 });
-$("refresh").onclick=loadData;
-$("connectBrowserFolder").onclick=connectBrowserFolder;
+$("refresh").onclick=async()=>{
+  if(!BROWSER_FOLDER_SELECTION && SAVED_DIRECTORY_HANDLE){
+    const restored=await activateDirectory(SAVED_DIRECTORY_HANDLE,{requestPermission:true});
+    if(restored)return loadData();
+  }
+  return loadData();
+};
+$("connectBrowserFolder").onclick=()=>BROWSER_FOLDER_SELECTION?chooseDifferentFolder():connectBrowserFolder();
 $("browserSetupChoose").onclick=connectBrowserFolder;
-if(!CoxFileSystem.supported()){
-  const msg="Folder access is not supported by this browser. Use a current Chromium-based browser such as Chrome or Edge.";
-  showBrowserSetupError(msg);
-  $("connectBrowserFolder").disabled=true;
-  $("browserSetupChoose").disabled=true;
-  $("liveText").textContent="Unsupported browser";
-}else{
-  $("liveText").textContent="Choose folder";
-}
+initializeBrowserState();
 $("reset").onclick=()=>{document.querySelectorAll(".filters input").forEach(el=>{if(el.type==="checkbox")el.checked=false;else el.value=""});document.querySelectorAll(".filters select").forEach(el=>el.value="");render()};
 $("csv").onclick=()=>{const rows=filtered(),head=["Date","KC","Team Size","Mode","Raid Time Seconds","Team Points","Personal Points","Personal Points/Hour","Personal %","Special Loot","Receiver","Special Value","Regular Value","Regular Loot"];const csv=[head,...rows.map(r=>[new Date(r.date).toISOString(),r.kc,r.teamSize,r.challengeMode?"CM":"Reg",r.raidTime,r.totalPoints,r.personalPoints,Math.round(personalPointsPerHour(r)),r.percentage,(r.specialLootEntries||[]).map(x=>x.name).join("; "),(r.specialLootEntries||[]).map(x=>x.receiver).join("; "),r.specialLootValue,r.regularLootValue,(r.lootList||[]).map(x=>`${x.name} x${x.quantity}`).join("; ")])].map(row=>row.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="filtered_cox_raids.csv";a.click();URL.revokeObjectURL(u)}
 
