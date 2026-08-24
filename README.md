@@ -57,9 +57,9 @@ Choosing a different RuneLite folder clears both raid and screenshot caches.
 
 The GitHub Pages build uses a restrictive Content Security Policy (CSP). Runtime scripts and styles may load only from the site itself, network connections are disabled with `connect-src 'none'`, embedded frames/objects/media are blocked, and local RuneLite screenshots are displayed only through browser-generated `blob:` URLs.
 
-The dashboard intentionally makes no third-party runtime requests. Earlier OSRS Wiki item-icon requests were removed so loading raid data does not disclose item/dashboard usage to an external image host. No analytics or third-party scripts are included.
+The dashboard includes no analytics or third-party scripts. The only allowed third-party runtime assets are item images from `https://oldschool.runescape.wiki`; the CSP permits that host for images only. Scripts, styles, API calls, XHR/fetch, WebSockets, frames, and other external connections remain blocked.
 
-GitHub Pages cannot set arbitrary response headers for this repository, so the CSP is delivered using an HTML `<meta http-equiv="Content-Security-Policy">` policy. CI verifies that the production runtime contains no external HTTP(S) URLs or browser networking APIs.
+GitHub Pages cannot set arbitrary response headers for this repository, so the CSP is delivered using an HTML `<meta http-equiv="Content-Security-Policy">` policy. CI verifies that the OSRS Wiki image origin is the only external HTTP(S) runtime origin and that browser networking APIs remain absent.
 
 ## Privacy
 
@@ -110,3 +110,8 @@ The sanitized parser fixture intentionally uses `.txt` so the repository's `*.lo
 `.github/workflows/ci.yml` validates the parser, filesystem adapter, persistence helpers, screenshot index/matcher, and JavaScript syntax. Successful pushes to `main` stage only the production site files and deploy them to GitHub Pages.
 
 For initial setup, set **Repository Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+
+
+### v46 security adjustment
+
+v46 restores OSRS Wiki item icons while retaining the v45 CSP hardening. Only `https://oldschool.runescape.wiki` is added to `img-src`; `connect-src` remains `none`, and third-party scripts/styles are still prohibited.

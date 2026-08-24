@@ -414,10 +414,14 @@ function renderPlayerLootStats(){
 }
 
 
+function wikiIconUrl(name){
+  // MediaWiki Special:Redirect/file avoids hard-coding hashed /images/ paths.
+  const file=(name||"").trim().replace(/ /g,"_")+".png";
+  return "https://oldschool.runescape.wiki/w/Special:Redirect/file/"+encodeURIComponent(file);
+}
 function lootIconHtml(name,small=false){
-  const cls=small?"loot-icon-fallback small":"loot-icon-fallback";
-  const label=(name||"?").trim().slice(0,1).toUpperCase()||"?";
-  return `<span class="${cls}" aria-hidden="true" title="${esc(name)}">${esc(label)}</span>`;
+  const cls=small?"loot-icon small":"loot-icon";
+  return `<img class="${cls}" data-wiki-icon src="${wikiIconUrl(name)}" alt="" title="${esc(name)}" loading="lazy">`;
 }
 
 
@@ -472,7 +476,7 @@ function renderRegularLoot(records){
         const title=`${item.name}\n${fmtNum(item.quantity)} received\n${fmtGp(item.value)} total value`;
         return `<div class="regular-loot-item ${item.kind==="purple"?"purple-loot-item":""}" title="${esc(title)}">
           <div class="regular-loot-qty ${item.kind==="purple"?"purple-loot-qty":""}">${fmtNum(item.quantity)}</div>
-          <span class="regular-loot-icon-fallback" aria-hidden="true">${esc((item.name||"?").slice(0,1).toUpperCase())}</span>
+          <img class="regular-loot-icon" data-wiki-icon src="${wikiIconUrl(item.name)}" alt="${esc(item.name)}" loading="lazy">
         </div>`;
       }).join("")
     : '<div class="regular-loot-empty">No loot in this Stats period.</div>';
@@ -760,7 +764,7 @@ function renderStats(){
   $("purpleDistribution").innerHTML=purpleDist.map(v=>{
     const delta=v.received-v.expected;
     return `<tr>
-      <td><span class="purple-dist-item"><span class="purple-dist-icon-fallback" aria-hidden="true">${esc((v.item||"?").slice(0,1).toUpperCase())}</span><span>${esc(v.item)}</span></span></td>
+      <td><span class="purple-dist-item"><img class="purple-dist-icon" data-wiki-icon src="${wikiIconUrl(v.item)}" alt="${esc(v.item)}" loading="lazy"><span>${esc(v.item)}</span></span></td>
       <td>${v.received}</td>
       <td>${v.expected.toFixed(2)}</td>
       <td class="${delta>=0?"ahead":"behind"}">${delta>=0?"+":""}${delta.toFixed(2)}</td>
@@ -938,6 +942,13 @@ document.querySelectorAll("[data-rolling-size]").forEach(btn=>btn.addEventListen
   renderStats();
 }));
 
+
+document.addEventListener("error",e=>{
+  const img=e.target;
+  if(img instanceof HTMLImageElement && img.hasAttribute("data-wiki-icon")){
+    img.classList.add("icon-load-failed");
+  }
+},true);
 
 document.addEventListener("click",e=>{
   const btn=e.target.closest("[data-shot-path]");

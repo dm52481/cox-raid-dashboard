@@ -50,12 +50,22 @@ jobs:
         shell: bash
         run: |
           ! grep -R "fetch(\|/api/" index.html js
-          ! grep -R -E "https?://|XMLHttpRequest|WebSocket|EventSource|sendBeacon" index.html js css
+          ! grep -R -E "XMLHttpRequest|WebSocket|EventSource|sendBeacon" index.html js css
+          ! grep -R -E "https?://" index.html css js/filesystem.js js/persistence.js js/raid-parser.js js/screenshots.js
+          node - <<'NODE'
+          const fs=require('fs');
+          const text=fs.readFileSync('js/dashboard.js','utf8');
+          const urls=[...text.matchAll(/https?:\/\/[^"'`\s]+/g)].map(m=>m[0]);
+          if(!urls.length) throw new Error('Expected OSRS Wiki item icon URL');
+          if(urls.some(u=>!u.startsWith('https://oldschool.runescape.wiki/'))) {
+            throw new Error('Unexpected external runtime URL: '+urls.join(', '));
+          }
+          NODE
           ! grep -E "<script>|<style>| on[a-z]+=" index.html
           grep -F "connect-src 'none'" index.html
           grep -F "script-src 'self'" index.html
           grep -F "style-src 'self'" index.html
-          grep -F "img-src 'self' blob: data:" index.html
+          grep -F "img-src 'self' blob: data: https://oldschool.runescape.wiki" index.html
           test -f index.html
           test -f js/raid-parser.js
           test -f js/filesystem.js

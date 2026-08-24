@@ -8,9 +8,9 @@ The application should not upload raid-log contents, expose a backend API, or re
 
 ## Content Security Policy
 
-The production page applies a restrictive CSP that permits scripts and styles only from the same GitHub Pages origin and sets `connect-src 'none'`. Images are limited to same-origin assets plus `blob:`/`data:` URLs needed for local screenshot previews. Frames, objects, media, workers, form submissions, and base-URL changes are blocked.
+The production page applies a restrictive CSP that permits scripts and styles only from the same GitHub Pages origin and sets `connect-src 'none'`. Images are limited to same-origin assets, `blob:`/`data:` URLs needed for local screenshot previews, and `https://oldschool.runescape.wiki` for OSRS item icons only. Frames, objects, media, workers, form submissions, and base-URL changes are blocked.
 
-The production runtime contains no analytics, third-party scripts, or external HTTP(S) asset requests. CI checks these assumptions on every pull request and push to `main`.
+The production runtime contains no analytics or third-party scripts. Its only external HTTP(S) asset origin is `https://oldschool.runescape.wiki`, permitted solely by `img-src` for item icons. `connect-src 'none'` continues to block fetch/XHR/WebSocket-style connections. CI checks these assumptions on every pull request and push to `main`.
 
 Because GitHub Pages does not provide repository-defined custom HTTP response headers, the CSP is delivered through the HTML meta policy.
 
