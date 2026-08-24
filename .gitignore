@@ -25,3 +25,7 @@ desktop.ini
 # Temporary
 *.tmp
 *.log
+
+# Allow sanitized parser test fixture
+!tests/fixtures/raid_tracker_sample.log
+!tests/fixtures/runelite/raid-data-tracker/cox/raid_tracker_data.log
