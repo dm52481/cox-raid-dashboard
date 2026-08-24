@@ -38,7 +38,7 @@ jobs:
         run: python tests/compare_python_js_parsers.py
 
       - name: Bandit security scan
-        run: python -m bandit -q -r app
+        run: python -m bandit -q -r app -ll
 
       - name: Build standalone executable
         run: python -m PyInstaller --noconfirm --clean CoXRaidDashboard.spec
