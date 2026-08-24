@@ -2,7 +2,7 @@
 const assert=require('assert');
 const fs=require('fs');
 const path=require('path');
-const parser=require('../app/js/raid-parser.js');
+const parser=require('../js/raid-parser.js');
 
 const fixture=fs.readFileSync(path.join(__dirname,'fixtures','raid_tracker_sample.log'),'utf8');
 const parsed=parser.parseRaidLogText(fixture);

@@ -12,42 +12,31 @@ permissions:
 
 jobs:
   validate:
-    runs-on: windows-latest
-
+    runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
-          python-version: "3.13"
-          cache: "pip"
-          cache-dependency-path: requirements-build.txt
+          node-version: "22"
 
-      - name: Install validation dependencies
-        run: python -m pip install -r requirements-build.txt
+      - name: Test browser raid parser
+        run: node tests/test_raid_parser.js
 
-      - name: Compile Python
-        run: python -m py_compile app/server.py
+      - name: Test browser filesystem adapter
+        run: node tests/test_filesystem.js
 
-      - name: Test browser-side raid parser and filesystem adapter
+      - name: Check JavaScript syntax
         run: |
-          node tests/test_raid_parser.js
-          node tests/test_filesystem.js
+          node --check js/raid-parser.js
+          node --check js/filesystem.js
 
-      - name: Verify Python / browser parser parity
-        run: python tests/compare_python_js_parsers.py
-
-      - name: Bandit security scan
-        run: python -m bandit -q -r app -ll
-
-      - name: Build standalone executable
-        run: python -m PyInstaller --noconfirm --clean CoXRaidDashboard.spec
-
-      - name: Upload CI executable
-        uses: actions/upload-artifact@v4
-        with:
-          name: CoXRaidDashboard-ci
-          path: dist/CoXRaidDashboard.exe
-          if-no-files-found: error
+      - name: Verify browser-only runtime
+        shell: bash
+        run: |
+          ! grep -R "fetch(\|/api/" index.html js
+          test -f index.html
+          test -f js/raid-parser.js
+          test -f js/filesystem.js

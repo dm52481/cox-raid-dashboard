@@ -1,41 +1,14 @@
 # Contributing
 
-Contributions are welcome.
+This project is now browser-only. Keep runtime code static and client-side: `index.html` plus modules under `js/`.
 
-## Development
+Before submitting changes, run:
 
-Run the dashboard from source on Windows:
-
-```bat
-RUN_SOURCE.bat
+```text
+node tests/test_raid_parser.js
+node tests/test_filesystem.js
+node --check js/raid-parser.js
+node --check js/filesystem.js
 ```
 
-or:
-
-```powershell
-py app\server.py
-```
-
-The application uses the Python standard library at runtime.
-
-## Before opening a pull request
-
-Run:
-
-```powershell
-py -m pip install -r requirements-build.txt
-py -m bandit -q -r app
-py -m py_compile app\server.py
-```
-
-Please keep these properties intact unless a change explicitly requires
-otherwise:
-
-- HTTP server binds to `127.0.0.1`;
-- filesystem access remains scoped to the configured `.runelite` root;
-- raid logs/screenshots are not uploaded;
-- source RuneLite files are not modified;
-- user configuration remains under `%LOCALAPPDATA%`.
-
-For security-sensitive changes, explain the threat model and why the change
-does not broaden access unexpectedly.
+Do not add network upload of RuneLite raid data without an explicit design/privacy review. Folder access should remain user-initiated and read-only.

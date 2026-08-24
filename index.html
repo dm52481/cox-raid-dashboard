@@ -235,14 +235,8 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 </style>
 </head>
 <body><div class="wrap">
-<div class="head"><div><h1>Chambers of Xeric Raid Dashboard</h1><div class="sub">Live data from your local RuneLite raid tracker log.</div><div class="source" id="source">Loading source…</div><div class="shot-diagnostics" id="shotDiagnostics"></div><div class="config-actions">
-<label class="account-picker-label">Account
-<select id="accountPicker"><option value="">Select account…</option></select>
-</label>
-<button id="changeRoot" type="button">Change .runelite Folder</button>
-<button id="connectBrowserFolder" type="button">Connect Local Folder</button>
-<button id="useDesktopSource" type="button" hidden>Use Desktop Source</button>
-<button id="quitDashboard" type="button">Quit Dashboard</button>
+<div class="head"><div><h1>Chambers of Xeric Raid Dashboard</h1><div class="sub">Your CoX raid history is parsed locally in this browser.</div><div class="source" id="source">No RuneLite folder connected.</div><div class="shot-diagnostics" id="shotDiagnostics">Your raid log stays on this device and is not uploaded by the dashboard.</div><div class="config-actions">
+<button id="connectBrowserFolder" type="button">Choose RuneLite Folder</button>
 </div></div><div class="live">
   <span class="dot"></span>
   <span id="liveText">Loading…</span>
@@ -526,32 +520,19 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 
 
 
-<div class="quit-overlay" id="quitOverlay">
-  <div class="quit-card">
-    <h2>Dashboard stopped</h2>
-    <p>The local CoX Raid Dashboard process has exited. You can close this browser tab.</p>
-  </div>
-</div>
-
-<div class="first-notice" id="firstNotice" aria-hidden="true">
-  <div class="first-notice-card">
-    <h2>Before you use CoX Raid Dashboard</h2>
-    <p>This dashboard runs on your computer and reads RuneLite data locally.</p>
-    <ul>
-      <li>It reads your selected <strong>.runelite</strong> CoX raid log and Boss Kills screenshots.</li>
-      <li>It serves the dashboard only on <strong>127.0.0.1</strong>, which is your own computer.</li>
-      <li>Raid data and screenshots are <strong>not uploaded by this application</strong>.</li>
-      <li>Your selected RuneLite folder and screenshot account are saved locally under your Windows user profile.</li>
-      <li>The application does not modify your RuneLite raid log or screenshots.</li>
-      <li>The application is open source so its local-data behavior and release build process can be reviewed.</li>
-    </ul>
-    <div class="first-notice-actions">
-      <button id="acceptNotice" type="button">Continue</button>
+<div class="setup-overlay open" id="browserSetupOverlay">
+  <div class="setup-card">
+    <h2>Connect your RuneLite raid data</h2>
+    <p>Select your <strong>.runelite</strong>, <strong>raid-data-tracker</strong>, or <strong>cox</strong> folder. The dashboard requests read-only access and parses <code>raid_tracker_data.log</code> entirely in your browser.</p>
+    <p>No raid-log data is sent to a server. You can choose a different folder at any time.</p>
+    <div class="setup-actions">
+      <button id="browserSetupChoose" type="button">Choose RuneLite Folder</button>
     </div>
+    <div class="error" id="browserSetupError" hidden></div>
   </div>
 </div>
 
-<div class="setup-overlay" id="setupOverlay"><div class="setup-card"><h2 id="setupTitle">Set up CoX Raid Dashboard</h2><p id="setupText"></p><div id="accountList" class="account-list"></div><div class="setup-actions"><button id="chooseRoot" type="button">Choose .runelite Folder</button><button id="setupCancel" type="button">Cancel</button></div></div></div><div class="shot-modal" id="shotModal" aria-hidden="true">
+<div class="shot-modal" id="shotModal" aria-hidden="true">
   <div class="shot-dialog">
     <button class="shot-close" id="shotClose" type="button">Close</button>
     <img id="shotImage" alt="RuneLite valuable drop screenshot">
@@ -562,62 +543,9 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 <script src="js/raid-parser.js"></script>
 <script src="js/filesystem.js"></script>
 <script>
-let SETUP={};
-async function fetchSetup(){const r=await fetch('/api/setup?ts='+Date.now(),{cache:'no-store'});SETUP=await r.json();return SETUP}
-function hideSetup(){$('setupOverlay').classList.remove('open')}
-function populateAccountPicker(s){const p=$('accountPicker');p.innerHTML='<option value="">Select account…</option>';(s.accounts||[]).forEach(name=>p.add(new Option(name,name)));p.value=(s.accounts||[]).includes(s.account)?s.account:'';p.disabled=!(s.accounts||[]).length}
-function showSetup(s){SETUP=s;$('accountList').innerHTML='';$('setupTitle').textContent='Select your RuneLite folder';$('setupText').textContent='The default .runelite folder was not found under your Windows user profile. Choose the .runelite folder you want this dashboard to use.';$('setupOverlay').classList.add('open')}
-async function chooseRoot(){const r=await fetch('/api/choose-runelite?ts='+Date.now(),{cache:'no-store'});const s=await r.json();SETUP=s;if(s.cancelled){showSetup(s);return}populateAccountPicker(s);hideSetup();await loadData()}
-async function selectAccount(name){if(!name)return;const r=await fetch('/api/select-account?name='+encodeURIComponent(name),{cache:'no-store'});const s=await r.json();if(!r.ok){alert(s.error||'Unable to select account.');return}SETUP=s;populateAccountPicker(s);await loadData()}
-async function ensureSetup(){const s=await fetchSetup();populateAccountPicker(s);if(!s.noticeAccepted){$("firstNotice").classList.add("open");$("firstNotice").setAttribute("aria-hidden","false");return false}if(s.needsRoot){showSetup(s);return false}return true}
-
-const TAB_SESSION_ID = (
-  window.crypto && crypto.randomUUID
-    ? crypto.randomUUID()
-    : Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)
-);
-
-let heartbeatTimer=null;
-
-async function sendHeartbeat(){
-  try{
-    await fetch("/api/heartbeat?session="+encodeURIComponent(TAB_SESSION_ID)+"&ts="+Date.now(),{
-      cache:"no-store",
-      keepalive:true
-    });
-  }catch(_){}
-}
-
-function startHeartbeat(){
-  if(heartbeatTimer) return;
-  sendHeartbeat();
-  heartbeatTimer=setInterval(sendHeartbeat,8000);
-}
-
-async function quitDashboard(){
-  if(heartbeatTimer){
-    clearInterval(heartbeatTimer);
-    heartbeatTimer=null;
-  }
-
-  $("quitOverlay").classList.add("open");
-
-  try{
-    await fetch("/api/quit?ts="+Date.now(),{
-      cache:"no-store",
-      keepalive:true
-    });
-  }catch(_){}
-}
-
-window.addEventListener("pagehide",()=>{
-  // Do not explicitly unregister: refresh/navigation can fire pagehide.
-  // The server expires this tab naturally if it does not return.
-});
-
-let DATA=[];
-let DATA_SOURCE_MODE="desktop";
+// Browser-only runtime. No local backend endpoints are required.
 let BROWSER_FOLDER_SELECTION=null;
+let DATA=[];
 const $=id=>document.getElementById(id);const state={sortKey:"date",sortDir:-1};const playerLootState={sortKey:"purples",sortDir:-1};let statsPeriod="all";let rollingTeamSize="all";let statsMode="all";let purpleReceiver="all";
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmtNum(n){return Number.isFinite(+n)?Math.round(+n).toLocaleString():"—"}
@@ -675,26 +603,10 @@ function normalizeRaid(raw={}){
   };
 }
 
-// Data-source boundary. Desktop mode keeps the existing Python API. Browser
-// mode reads the user-selected RuneLite log directly and runs the Step 2 JS parser.
-async function loadDesktopRaids(){
-  const res=await fetch("/api/raids?ts="+Date.now(),{cache:"no-store"});
-  const payload=await res.json();
-  if(!res.ok)throw new Error(payload.error||"Unable to load");
-  return {
-    raids:(payload.records||[]).map(normalizeRaid),
-    meta:{
-      recordCount:payload.recordCount??(payload.records||[]).length,
-      skippedLines:payload.skippedLines??0,
-      source:payload.source??"",
-      screenshotInfo:payload.screenshotInfo||{},
-      mode:"desktop"
-    }
-  };
-}
-
-async function loadBrowserRaids(){
-  if(!BROWSER_FOLDER_SELECTION)throw new Error("No local RuneLite folder is connected.");
+// Browser-only data-source boundary. The selected RuneLite log is read directly
+// with the File System Access API and parsed by raid-parser.js.
+async function loadRaids(){
+  if(!BROWSER_FOLDER_SELECTION)throw new Error("Choose a RuneLite folder before loading raid data.");
   const file=await CoxFileSystem.readRaidLog(BROWSER_FOLDER_SELECTION);
   const parsed=await CoxRaidParser.parseRaidLogFile(file);
   return {
@@ -702,39 +614,32 @@ async function loadBrowserRaids(){
     meta:{
       recordCount:parsed.recordCount??(parsed.records||[]).length,
       skippedLines:parsed.skippedLines??0,
-      source:BROWSER_FOLDER_SELECTION.relativePath,
-      screenshotInfo:{},
-      mode:"browser"
+      source:BROWSER_FOLDER_SELECTION.relativePath
     }
   };
 }
 
-async function loadRaids(){
-  return DATA_SOURCE_MODE==="browser" ? loadBrowserRaids() : loadDesktopRaids();
+function showBrowserSetupError(message){
+  const el=$("browserSetupError");
+  if(!el)return;
+  el.textContent=message||"";
+  el.hidden=!message;
 }
 
 async function connectBrowserFolder(){
   try{
+    showBrowserSetupError("");
     const selection=await CoxFileSystem.chooseRaidFolder();
     BROWSER_FOLDER_SELECTION=selection;
-    DATA_SOURCE_MODE="browser";
-    $("useDesktopSource").hidden=false;
-    $("accountPicker").disabled=true;
-    $("changeRoot").disabled=true;
+    $("browserSetupOverlay").classList.remove("open");
     await loadData();
   }catch(e){
     if(e && e.name==="AbortError")return;
-    $("error").textContent=e.message||String(e);
+    const message=e&&e.message?e.message:String(e);
+    showBrowserSetupError(message);
+    $("error").textContent=message;
     $("error").hidden=false;
   }
-}
-
-async function useDesktopSource(){
-  DATA_SOURCE_MODE="desktop";
-  BROWSER_FOLDER_SELECTION=null;
-  $("useDesktopSource").hidden=true;
-  $("changeRoot").disabled=false;
-  await loadData();
 }
 
 function renderDashboard(){
@@ -743,27 +648,28 @@ function renderDashboard(){
   render();
 }
 
-async function loadData(){try{
-    if(DATA_SOURCE_MODE==="desktop" && !(await ensureSetup()))return;
+async function loadData(){
+  if(!BROWSER_FOLDER_SELECTION){
+    $("liveText").textContent="Choose folder";
+    $("source").textContent="No RuneLite folder connected.";
+    return;
+  }
+  try{
     $("liveText").textContent="Refreshing…";
     const loaded=await loadRaids();
     DATA=loaded.raids;
-    if(loaded.meta.mode==="browser"){
-      $("source").textContent=`Browser folder · ${BROWSER_FOLDER_SELECTION.directoryName}/${loaded.meta.source}`;
-      $("shotDiagnostics").textContent=`Browser mode · ${loaded.meta.recordCount} records · ${loaded.meta.skippedLines} skipped line(s) · read-only local access`;
-      $("shotDiagnostics").classList.remove("warn");
-    }else{
-      $("source").textContent=".runelite\\raid-data-tracker\\cox\\raid_tracker_data.log";
-      const si=loaded.meta.screenshotInfo||{};
-      const account=(SETUP&&SETUP.account)||si.inferredAccount||"not selected";
-      const diag=`Screenshots: account ${account} · ${si.screenshotFolders||0} Boss Kills folder(s) · ${si.screenshotsIndexed||0} image(s) · ${si.screenshotsMatched||0}/${si.personalPurples||0} personal purples matched`;
-      $("shotDiagnostics").textContent=diag;
-      $("shotDiagnostics").classList.toggle("warn",(si.personalPurples||0)>0 && (si.screenshotsMatched||0)===0);
-    }
+    $("source").textContent=`Local folder · ${BROWSER_FOLDER_SELECTION.directoryName}/${loaded.meta.source}`;
+    $("shotDiagnostics").textContent=`${loaded.meta.recordCount} records · ${loaded.meta.skippedLines} skipped line(s) · read-only browser access · no upload`;
+    $("shotDiagnostics").classList.remove("warn");
     renderDashboard();
     $("liveText").textContent="Live · updated "+new Date().toLocaleTimeString();
     $("error").hidden=true;
-  }catch(e){$("error").textContent=e.message;$("error").hidden=false;$("liveText").textContent="Data error"}}
+  }catch(e){
+    $("error").textContent=e&&e.message?e.message:String(e);
+    $("error").hidden=false;
+    $("liveText").textContent="Data error";
+  }
+}
 function filtered(){const q=$("search").value.trim().toLowerCase(),p=$("player").value,sp=$("special").value,sz=$("size").value,mode=$("mode").value,from=$("dateFrom").value,to=$("dateTo").value,only=$("specialOnly").checked;
 return DATA.filter(r=>{const e=r.specialLootEntries||[],hay=[r.kc,...e.flatMap(x=>[x.name,x.receiver]),...(r.lootList||[]).map(x=>x.name)].join(" ").toLowerCase();if(q&&!hay.includes(q))return false;if(p&&!e.some(x=>x.receiver===p))return false;if(sp&&!e.some(x=>x.name===sp))return false;if(sz&&String(r.teamSize)!==sz)return false;if(mode==="cm"&&!r.challengeMode)return false;if(mode==="reg"&&r.challengeMode)return false;if(only&&!e.length)return false;if(from&&dateOnly(r.date)<from)return false;if(to&&dateOnly(r.date)>to)return false;return true}).sort((a,b)=>{let av=a[state.sortKey],bv=b[state.sortKey];if(typeof av==="string"||typeof bv==="string")return String(av||"").localeCompare(String(bv||""))*state.sortDir;return((+av||0)-(+bv||0))*state.sortDir})}
 function specialHtml(e){return e.length?e.map(x=>`<div class="loot-with-icon ${x.kind==="kit"?"kit":x.kind==="dust"?"dust":"purple"}">${lootIconHtml(x.name,true)}<span>${esc(x.name)}</span></div>`).join(""):'<span class="muted">—</span>'}
@@ -1425,10 +1331,7 @@ document.addEventListener("click",e=>{
 $("shotClose").onclick=closeScreenshot;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeScreenshot()});
 
-$("acceptNotice").onclick=async()=>{await fetch("/api/accept-notice?ts="+Date.now(),{cache:"no-store"});$("firstNotice").classList.remove("open");$("firstNotice").setAttribute("aria-hidden","true");await loadData();};$("chooseRoot").onclick=chooseRoot;$("changeRoot").onclick=async()=>showSetup(await fetchSetup());$("accountPicker").onchange=e=>selectAccount(e.target.value);$("setupCancel").onclick=hideSetup;
 
-
-$("quitDashboard").onclick=quitDashboard;
 $("columnsBtn").onclick=e=>{e.stopPropagation();$("columnMenu").classList.toggle("open")};
 function applyColumnVisibility(cb){
   document.querySelectorAll(".col-"+cb.dataset.colToggle).forEach(el=>el.classList.toggle("hidden-col",!cb.checked));
@@ -1445,9 +1348,17 @@ $("purpleReceiverSelect").addEventListener("change",()=>{
 });
 $("refresh").onclick=loadData;
 $("connectBrowserFolder").onclick=connectBrowserFolder;
-$("useDesktopSource").onclick=useDesktopSource;
+$("browserSetupChoose").onclick=connectBrowserFolder;
+if(!CoxFileSystem.supported()){
+  const msg="Folder access is not supported by this browser. Use a current Chromium-based browser such as Chrome or Edge.";
+  showBrowserSetupError(msg);
+  $("connectBrowserFolder").disabled=true;
+  $("browserSetupChoose").disabled=true;
+  $("liveText").textContent="Unsupported browser";
+}else{
+  $("liveText").textContent="Choose folder";
+}
 $("reset").onclick=()=>{document.querySelectorAll(".filters input").forEach(el=>{if(el.type==="checkbox")el.checked=false;else el.value=""});document.querySelectorAll(".filters select").forEach(el=>el.value="");render()};
 $("csv").onclick=()=>{const rows=filtered(),head=["Date","KC","Team Size","Mode","Raid Time Seconds","Team Points","Personal Points","Personal Points/Hour","Personal %","Special Loot","Receiver","Special Value","Regular Value","Regular Loot"];const csv=[head,...rows.map(r=>[new Date(r.date).toISOString(),r.kc,r.teamSize,r.challengeMode?"CM":"Reg",r.raidTime,r.totalPoints,r.personalPoints,Math.round(personalPointsPerHour(r)),r.percentage,(r.specialLootEntries||[]).map(x=>x.name).join("; "),(r.specialLootEntries||[]).map(x=>x.receiver).join("; "),r.specialLootValue,r.regularLootValue,(r.lootList||[]).map(x=>`${x.name} x${x.quantity}`).join("; ")])].map(row=>row.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="filtered_cox_raids.csv";a.click();URL.revokeObjectURL(u)}
-startHeartbeat();
-loadData();
+
 </script></body></html>

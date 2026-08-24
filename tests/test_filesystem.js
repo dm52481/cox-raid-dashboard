@@ -1,5 +1,5 @@
 const assert=require('assert');
-const fsApi=require('../app/js/filesystem.js');
+const fsApi=require('../js/filesystem.js');
 
 function file(name,text=''){
   return {kind:'file',name,async getFile(){return {name,async text(){return text;}};}};
