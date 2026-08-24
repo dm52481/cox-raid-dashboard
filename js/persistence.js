@@ -10,7 +10,9 @@
   const STORE='state';
   const DIRECTORY_KEY='runeLiteDirectory';
   const CACHE_KEY='raidCache';
+  const SCREENSHOT_CACHE_KEY='screenshotCache';
   const CACHE_FORMAT_VERSION=1;
+  const SCREENSHOT_CACHE_FORMAT_VERSION=1;
 
   function supported(){return typeof globalThis.indexedDB!=='undefined';}
 
@@ -96,6 +98,15 @@
   }
   async function clearRaidCache(){return remove(CACHE_KEY);}
 
+  async function saveScreenshotCache(cache){
+    return put(SCREENSHOT_CACHE_KEY,{...cache,cacheFormatVersion:SCREENSHOT_CACHE_FORMAT_VERSION,savedAt:Date.now()});
+  }
+  async function getScreenshotCache(){
+    const cache=await get(SCREENSHOT_CACHE_KEY);
+    return cache && cache.cacheFormatVersion===SCREENSHOT_CACHE_FORMAT_VERSION?cache:null;
+  }
+  async function clearScreenshotCache(){return remove(SCREENSHOT_CACHE_KEY);}
+
   function fingerprintFile(file){
     return {size:Number(file&&file.size)||0,lastModified:Number(file&&file.lastModified)||0};
   }
@@ -128,9 +139,10 @@
   }
 
   return Object.freeze({
-    DB_NAME,DB_VERSION,CACHE_FORMAT_VERSION,supported,
+    DB_NAME,DB_VERSION,CACHE_FORMAT_VERSION,SCREENSHOT_CACHE_FORMAT_VERSION,supported,
     saveDirectoryHandle,getDirectoryHandle,clearDirectoryHandle,
     saveRaidCache,getRaidCache,clearRaidCache,
+    saveScreenshotCache,getScreenshotCache,clearScreenshotCache,
     fingerprintFile,sameFingerprint,isAppendCandidate,signatureBytes,filePrefixSignature,
     queryReadPermission,requestReadPermission
   });

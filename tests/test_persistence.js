@@ -14,3 +14,6 @@ assert.strictEqual(persistence.isAppendCandidate({size:10,lastModified:20},{size
 console.log('persistence tests passed');
 
 assert.strictEqual(persistence.signatureBytes(Uint8Array.from([1,2,3])), '56cf37ab');
+assert.strictEqual(typeof persistence.saveScreenshotCache,'function');
+assert.strictEqual(typeof persistence.getScreenshotCache,'function');
+assert.strictEqual(typeof persistence.clearScreenshotCache,'function');

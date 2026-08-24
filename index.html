@@ -127,7 +127,8 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 .icon-fallback{display:none}
 
 
-.shot-btn{width:auto;padding:4px 8px;font-size:12px;white-space:nowrap}
+.shot-btn{width:auto;padding:3px 7px;font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.shot-thumb{width:44px;height:30px;object-fit:cover;border-radius:4px;border:1px solid var(--border);background:var(--panel2)}
 .shot-none{color:var(--muted);font-size:12px}
 .shot-modal{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:28px;z-index:9999}
 .shot-modal.open{display:flex}
@@ -523,7 +524,7 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 <div class="setup-overlay open" id="browserSetupOverlay">
   <div class="setup-card">
     <h2>Connect your RuneLite raid data</h2>
-    <p>Select your <strong>.runelite</strong>, <strong>raid-data-tracker</strong>, or <strong>cox</strong> folder. The dashboard requests read-only access and parses <code>raid_tracker_data.log</code> entirely in your browser.</p>
+    <p>Select your main <strong>.runelite</strong> folder (recommended). This enables both raid data and Boss Kills screenshots. You can also select <strong>raid-data-tracker</strong> or <strong>cox</strong> for raid data only. Access is read-only and everything is processed in your browser.</p>
     <p>No raid-log data is sent to a server. You can choose a different folder at any time.</p>
     <div class="setup-actions">
       <button id="browserSetupChoose" type="button">Choose RuneLite Folder</button>
@@ -543,11 +544,14 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 <script src="js/raid-parser.js"></script>
 <script src="js/filesystem.js"></script>
 <script src="js/persistence.js"></script>
+<script src="js/screenshots.js"></script>
 <script>
 // Browser-only runtime. No local backend endpoints are required.
 let BROWSER_FOLDER_SELECTION=null;
 let SAVED_DIRECTORY_HANDLE=null;
 let RAID_CACHE=null;
+let SCREENSHOT_CACHE=null;
+const SCREENSHOT_OBJECT_URLS=new Map();
 let DATA=[];
 const $=id=>document.getElementById(id);const state={sortKey:"date",sortDir:-1};const playerLootState={sortKey:"purples",sortDir:-1};let statsPeriod="all";let rollingTeamSize="all";let statsMode="all";let purpleReceiver="all";
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -571,6 +575,7 @@ function normalizeSpecialLootEntry(raw={}){
     value:Number.isFinite(+raw.value)?+raw.value:0,
     kind:raw.kind??"",
     screenshotUrl:raw.screenshotUrl??"",
+    screenshotPath:raw.screenshotPath??"",
     screenshotFile:raw.screenshotFile??"",
     screenshotAccount:raw.screenshotAccount??"",
     screenshotDeltaSeconds:Number.isFinite(+raw.screenshotDeltaSeconds)?+raw.screenshotDeltaSeconds:null,
@@ -697,19 +702,75 @@ async function chooseDifferentFolder(){
   SAVED_DIRECTORY_HANDLE=null;
   BROWSER_FOLDER_SELECTION=null;
   RAID_CACHE=null;
-  try{await CoxPersistence.clearDirectoryHandle();await CoxPersistence.clearRaidCache();}catch(e){console.warn('Unable to clear saved folder:',e);}
+  revokeScreenshotObjectUrls();
+  SCREENSHOT_CACHE=null;
+  try{await CoxPersistence.clearDirectoryHandle();await CoxPersistence.clearRaidCache();await CoxPersistence.clearScreenshotCache();}catch(e){console.warn('Unable to clear saved folder:',e);}
   await connectBrowserFolder();
+}
+
+
+async function refreshScreenshots(records){
+  const discovery=BROWSER_FOLDER_SELECTION?await CoxFileSystem.discoverBossKillFolders(BROWSER_FOLDER_SELECTION.directory):null;
+  if(BROWSER_FOLDER_SELECTION)BROWSER_FOLDER_SELECTION.screenshotDiscovery=discovery;
+  if(!discovery||!discovery.available){
+    CoxScreenshots.applyAssociations(records,{});
+    return {available:false,reason:discovery&&discovery.reason?discovery.reason:"Screenshots unavailable. Select your main .runelite folder to enable them.",screenshotsIndexed:SCREENSHOT_CACHE?.index?.length||0,screenshotsMatched:SCREENSHOT_CACHE?.info?.screenshotsMatched||0,personalPurples:SCREENSHOT_CACHE?.info?.personalPurples||0,reused:0,reindexed:0};
+  }
+  const previousIndex=SCREENSHOT_CACHE&&Array.isArray(SCREENSHOT_CACHE.index)?SCREENSHOT_CACHE.index:[];
+  const scanned=await CoxScreenshots.buildIndex(discovery.folders,previousIndex);
+  const attached=CoxScreenshots.attach(records,scanned.index);
+  SCREENSHOT_CACHE={index:scanned.index,associations:attached.associations,info:attached.info};
+  try{await CoxPersistence.saveScreenshotCache(SCREENSHOT_CACHE);}catch(e){console.warn('Unable to persist screenshot cache:',e);}
+  return {available:true,reason:discovery.reason||'',...attached.info,reused:scanned.reused,reindexed:scanned.reindexed,removed:scanned.removed,folders:discovery.folders.length};
+}
+
+function screenshotDiagnosticsText(info){
+  if(!info)return 'Screenshots not scanned.';
+  if(!info.available)return info.reason||'Screenshots unavailable. Select your main .runelite folder.';
+  const account=info.inferredAccount?` · account ${info.inferredAccount}`:'';
+  const scan=info.reindexed?` · ${info.reindexed} new/changed indexed`:` · screenshot index unchanged`;
+  const empty=info.reason?` · ${info.reason}`:'';
+  return `Screenshots: ${info.folders||0} Boss Kills folder(s) · ${info.screenshotsIndexed||0} image(s) · ${info.screenshotsMatched||0}/${info.personalPurples||0} personal purples matched${account}${scan}${empty}`;
+}
+
+function revokeScreenshotObjectUrls(){
+  for(const url of SCREENSHOT_OBJECT_URLS.values())try{URL.revokeObjectURL(url);}catch(_){}
+  SCREENSHOT_OBJECT_URLS.clear();
+}
+
+async function screenshotObjectUrl(relativePath){
+  if(SCREENSHOT_OBJECT_URLS.has(relativePath))return SCREENSHOT_OBJECT_URLS.get(relativePath);
+  if(!BROWSER_FOLDER_SELECTION){
+    if(SAVED_DIRECTORY_HANDLE){
+      const restored=await activateDirectory(SAVED_DIRECTORY_HANDLE,{requestPermission:true});
+      if(!restored)throw new Error('Reconnect your .runelite folder to view screenshots.');
+    }else throw new Error('Reconnect your .runelite folder to view screenshots.');
+  }
+  const file=await CoxFileSystem.getFileByRelativePath(BROWSER_FOLDER_SELECTION.directory,relativePath);
+  const url=URL.createObjectURL(file);
+  SCREENSHOT_OBJECT_URLS.set(relativePath,url);
+  return url;
+}
+
+async function hydrateScreenshotThumbnails(){
+  const imgs=[...document.querySelectorAll('img[data-shot-thumb]')];
+  await Promise.all(imgs.map(async img=>{
+    if(img.src)return;
+    try{img.src=await screenshotObjectUrl(img.dataset.shotThumb);}catch(_){img.style.display='none';}
+  }));
 }
 
 function renderDashboard(){
   populate();
   renderStats();
   render();
+  queueMicrotask(()=>hydrateScreenshotThumbnails().catch(()=>{}));
 }
 
 function renderCachedData(cache){
   if(!cache || !Array.isArray(cache.raids) || !cache.raids.length)return false;
   DATA=cache.raids.map(normalizeRaid);
+  if(SCREENSHOT_CACHE&&SCREENSHOT_CACHE.associations)CoxScreenshots.applyAssociations(DATA,SCREENSHOT_CACHE.associations);
   renderDashboard();
   const when=cache.savedAt?new Date(cache.savedAt).toLocaleString():"an earlier visit";
   $("source").textContent=`Cached local data · ${cache.directoryName||"RuneLite folder"}/${cache.source||"raid_tracker_data.log"}`;
@@ -731,9 +792,10 @@ async function loadData(){
     $("liveText").textContent="Refreshing…";
     const loaded=await loadRaids();
     DATA=loaded.raids;
+    const shotInfo=await refreshScreenshots(DATA);
     $("source").textContent=`Local folder · ${BROWSER_FOLDER_SELECTION.directoryName}/${loaded.meta.source}`;
-    $("shotDiagnostics").textContent=`${loaded.meta.recordCount} records · ${loaded.meta.skippedLines} skipped line(s) · ${loaded.meta.cacheMode} · local IndexedDB cache`;
-    $("shotDiagnostics").classList.remove("warn");
+    $("shotDiagnostics").textContent=`${loaded.meta.recordCount} records · ${loaded.meta.skippedLines} skipped line(s) · ${loaded.meta.cacheMode} · ${screenshotDiagnosticsText(shotInfo)}`;
+    $("shotDiagnostics").classList.toggle("warn",!shotInfo.available || ((shotInfo.personalPurples||0)>0 && (shotInfo.screenshotsMatched||0)===0));
     renderDashboard();
     $("liveText").textContent="Live · updated "+new Date().toLocaleTimeString();
     $("connectBrowserFolder").textContent="Change RuneLite Folder";
@@ -758,6 +820,7 @@ async function initializeBrowserState(){
   try{
     if(CoxPersistence.supported()){
       RAID_CACHE=await CoxPersistence.getRaidCache();
+      SCREENSHOT_CACHE=await CoxPersistence.getScreenshotCache();
       SAVED_DIRECTORY_HANDLE=await CoxPersistence.getDirectoryHandle();
     }
   }catch(e){console.warn('Unable to restore local persistence:',e);}
@@ -968,11 +1031,12 @@ function renderRegularLoot(records){
 }
 
 function screenshotCell(x){
-  if(!x || !x.screenshotUrl) return '<span class="shot-none">—</span>';
+  if(!x || !x.screenshotPath) return '<span class="shot-none">—</span>';
   const title=x.screenshotFile?`View ${esc(x.screenshotFile)}`:"View screenshot";
-  return `<button type="button" class="shot-btn" data-shot-url="${esc(x.screenshotUrl)}" data-shot-title="${title}">View</button>`;
+  return `<button type="button" class="shot-btn" data-shot-path="${esc(x.screenshotPath)}" data-shot-title="${title}"><img class="shot-thumb" data-shot-thumb="${esc(x.screenshotPath)}" alt="" loading="lazy"><span>View</span></button>`;
 }
-function openScreenshot(url,title){
+async function openScreenshot(path,title){
+  const url=await screenshotObjectUrl(path);
   $("shotImage").src=url;
   $("shotCaption").textContent=title||"RuneLite Boss Kills screenshot";
   $("shotModal").classList.add("open");
@@ -1428,15 +1492,18 @@ document.querySelectorAll("[data-rolling-size]").forEach(btn=>btn.addEventListen
 
 
 document.addEventListener("click",e=>{
-  const btn=e.target.closest("[data-shot-url]");
+  const btn=e.target.closest("[data-shot-path]");
   if(btn){
-    openScreenshot(btn.dataset.shotUrl,btn.dataset.shotTitle||"");
+    openScreenshot(btn.dataset.shotPath,btn.dataset.shotTitle||"").catch(err=>{
+      $("error").textContent=err&&err.message?err.message:String(err);$("error").hidden=false;
+    });
     return;
   }
   if(e.target===$("shotModal")) closeScreenshot();
 });
 $("shotClose").onclick=closeScreenshot;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeScreenshot()});
+new MutationObserver(()=>hydrateScreenshotThumbnails().catch(()=>{})).observe($("purpleHistoryBody"),{childList:true,subtree:true});
 
 
 $("columnsBtn").onclick=e=>{e.stopPropagation();$("columnMenu").classList.toggle("open")};

@@ -35,11 +35,15 @@ jobs:
       - name: Test IndexedDB persistence helpers
         run: node tests/test_persistence.js
 
+      - name: Test screenshot index and matcher
+        run: node tests/test_screenshots.js
+
       - name: Check JavaScript syntax
         run: |
           node --check js/raid-parser.js
           node --check js/filesystem.js
           node --check js/persistence.js
+          node --check js/screenshots.js
 
       - name: Verify browser-only runtime
         shell: bash
@@ -49,6 +53,8 @@ jobs:
           test -f js/raid-parser.js
           test -f js/filesystem.js
           test -f js/persistence.js
+          test -f js/screenshots.js
+          test -f tests/fixtures/raid_tracker_sample.txt
 
   pages-build:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -71,13 +77,14 @@ jobs:
           cp js/raid-parser.js _site/js/raid-parser.js
           cp js/filesystem.js _site/js/filesystem.js
           cp js/persistence.js _site/js/persistence.js
+          cp js/screenshots.js _site/js/screenshots.js
           touch _site/.nojekyll
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
