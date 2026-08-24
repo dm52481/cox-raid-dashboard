@@ -354,3 +354,10 @@ Run its fixture test with:
 ```text
 node tests/test_raid_parser.js
 ```
+
+## Browser local-folder access (Step 4)
+
+This intermediate release adds a **Connect Local Folder** option. In Chrome/Edge-compatible browsers, the dashboard can request read-only access to a user-selected `.runelite`, `raid-data-tracker`, or `cox` folder, locate `raid_tracker_data.log`, and parse it entirely in the browser using `app/js/raid-parser.js`.
+
+The existing desktop/Python data source remains available via **Use Desktop Source**. Browser mode currently covers raid-log parsing only; desktop screenshot matching/account integration remains on the Python path for this iteration.
+

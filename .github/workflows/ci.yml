@@ -31,8 +31,10 @@ jobs:
       - name: Compile Python
         run: python -m py_compile app/server.py
 
-      - name: Test browser-side raid parser
-        run: node tests/test_raid_parser.js
+      - name: Test browser-side raid parser and filesystem adapter
+        run: |
+          node tests/test_raid_parser.js
+          node tests/test_filesystem.js
 
       - name: Verify Python / browser parser parity
         run: python tests/compare_python_js_parsers.py
