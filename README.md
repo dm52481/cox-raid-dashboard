@@ -53,6 +53,14 @@ On refresh:
 
 Choosing a different RuneLite folder clears both raid and screenshot caches.
 
+## Security hardening
+
+The GitHub Pages build uses a restrictive Content Security Policy (CSP). Runtime scripts and styles may load only from the site itself, network connections are disabled with `connect-src 'none'`, embedded frames/objects/media are blocked, and local RuneLite screenshots are displayed only through browser-generated `blob:` URLs.
+
+The dashboard intentionally makes no third-party runtime requests. Earlier OSRS Wiki item-icon requests were removed so loading raid data does not disclose item/dashboard usage to an external image host. No analytics or third-party scripts are included.
+
+GitHub Pages cannot set arbitrary response headers for this repository, so the CSP is delivered using an HTML `<meta http-equiv="Content-Security-Policy">` policy. CI verifies that the production runtime contains no external HTTP(S) URLs or browser networking APIs.
+
 ## Privacy
 
 All folder access is user-initiated and read-only. Raid-log contents and screenshots remain on the user's device. GitHub Pages serves only the dashboard's HTML and JavaScript; the site does not upload RuneLite data or screenshot files.

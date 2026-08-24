@@ -44,16 +44,25 @@ jobs:
           node --check js/filesystem.js
           node --check js/persistence.js
           node --check js/screenshots.js
+          node --check js/dashboard.js
 
       - name: Verify browser-only runtime
         shell: bash
         run: |
           ! grep -R "fetch(\|/api/" index.html js
+          ! grep -R -E "https?://|XMLHttpRequest|WebSocket|EventSource|sendBeacon" index.html js css
+          ! grep -E "<script>|<style>| on[a-z]+=" index.html
+          grep -F "connect-src 'none'" index.html
+          grep -F "script-src 'self'" index.html
+          grep -F "style-src 'self'" index.html
+          grep -F "img-src 'self' blob: data:" index.html
           test -f index.html
           test -f js/raid-parser.js
           test -f js/filesystem.js
           test -f js/persistence.js
           test -f js/screenshots.js
+          test -f js/dashboard.js
+          test -f css/dashboard.css
           test -f tests/fixtures/raid_tracker_sample.txt
 
   pages-build:
@@ -72,12 +81,14 @@ jobs:
         shell: bash
         run: |
           rm -rf _site
-          mkdir -p _site/js
+          mkdir -p _site/js _site/css
           cp index.html _site/index.html
           cp js/raid-parser.js _site/js/raid-parser.js
           cp js/filesystem.js _site/js/filesystem.js
           cp js/persistence.js _site/js/persistence.js
           cp js/screenshots.js _site/js/screenshots.js
+          cp js/dashboard.js _site/js/dashboard.js
+          cp css/dashboard.css _site/css/dashboard.css
           touch _site/.nojekyll
 
       - name: Configure GitHub Pages
