@@ -344,3 +344,13 @@ than independently calculated streaks.
 - Added Fastest CM raid time.
 - Added Highest overall team points in a single raid.
 - Both respect the active Stats filters.
+
+## Browser-side parser migration
+
+The repository now includes `app/js/raid-parser.js`, a browser-compatible implementation of the core `raid_tracker_data.log` parser. The current application still loads raid data through the local Python `/api/raids` endpoint; the JavaScript parser is isolated and tested so a later release can switch the data source to browser-selected files without changing dashboard rendering/statistics code.
+
+Run its fixture test with:
+
+```text
+node tests/test_raid_parser.js
+```

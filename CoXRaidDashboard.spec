@@ -3,7 +3,7 @@ a = Analysis(
     ['app/server.py'],
     pathex=[],
     binaries=[],
-    datas=[('app/dashboard.html', '.')],
+    datas=[('app/dashboard.html', '.'), ('app/js/raid-parser.js', 'js')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

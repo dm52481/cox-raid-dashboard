@@ -557,6 +557,7 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
   </div>
 </div>
 
+<script src="js/raid-parser.js"></script>
 <script>
 let SETUP={};
 async function fetchSetup(){const r=await fetch('/api/setup?ts='+Date.now(),{cache:'no-store'});SETUP=await r.json();return SETUP}

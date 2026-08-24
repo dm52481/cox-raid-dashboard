@@ -31,8 +31,14 @@ jobs:
       - name: Compile Python
         run: python -m py_compile app/server.py
 
+      - name: Test browser-side raid parser
+        run: node tests/test_raid_parser.js
+
+      - name: Verify Python / browser parser parity
+        run: python tests/compare_python_js_parsers.py
+
       - name: Bandit security scan
-        run: python -m bandit -q -r app -ll
+        run: python -m bandit -q -r app
 
       - name: Build standalone executable
         run: python -m PyInstaller --noconfirm --clean CoXRaidDashboard.spec
