@@ -622,13 +622,83 @@ function fmtDate(ms){return ms?new Date(ms).toLocaleString([],{year:"numeric",mo
 function dateOnly(ms){const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function refill(id,vals,label){const el=$(id),old=el.value;el.innerHTML=`<option value="">${label}</option>`;[...new Set(vals.filter(v=>v!==null&&v!==undefined&&v!==""))].sort((a,b)=>typeof a==="number"?a-b:String(a).localeCompare(String(b))).forEach(v=>el.add(new Option(id==="size"?v+" player":v,v)));if([...el.options].some(o=>o.value===old))el.value=old}
 function populate(){const e=DATA.flatMap(r=>r.specialLootEntries||[]);refill("player",e.map(x=>x.receiver),"All players");refill("special",e.map(x=>x.name),"All loot");refill("size",DATA.map(r=>r.teamSize),"All sizes")}
-async function loadData(){try{if(!(await ensureSetup()))return;$("liveText").textContent="Refreshing…";const res=await fetch("/api/raids?ts="+Date.now(),{cache:"no-store"}),p=await res.json();if(!res.ok)throw new Error(p.error||"Unable to load");DATA=p.records||[];$("source").textContent=".runelite\\raid-data-tracker\\cox\\raid_tracker_data.log";
-    const si=p.screenshotInfo||{};
+
+// Canonical frontend data model. Everything below this boundary consumes Raid[]
+// and does not need to know how the records were obtained. A future browser-side
+// parser only needs to return objects with this same shape.
+function normalizeSpecialLootEntry(raw={}){
+  return {
+    name:raw.name??"",
+    receiver:raw.receiver??"",
+    value:Number.isFinite(+raw.value)?+raw.value:0,
+    kind:raw.kind??"",
+    screenshotUrl:raw.screenshotUrl??"",
+    screenshotFile:raw.screenshotFile??"",
+    screenshotAccount:raw.screenshotAccount??"",
+    screenshotDeltaSeconds:Number.isFinite(+raw.screenshotDeltaSeconds)?+raw.screenshotDeltaSeconds:null,
+    screenshotVerifiedBy:raw.screenshotVerifiedBy??""
+  };
+}
+
+function normalizeLootEntry(raw={}){
+  return {
+    name:raw.name??"",
+    quantity:Number.isFinite(+raw.quantity)?+raw.quantity:0,
+    price:Number.isFinite(+raw.price)?+raw.price:0
+  };
+}
+
+function normalizeRaid(raw={}){
+  return {
+    uniqueID:raw.uniqueID??"",
+    date:Number.isFinite(+raw.date)?+raw.date:null,
+    kc:Number.isFinite(+raw.kc)?+raw.kc:null,
+    teamSize:Number.isFinite(+raw.teamSize)?+raw.teamSize:null,
+    challengeMode:!!raw.challengeMode,
+    raidTime:Number.isFinite(+raw.raidTime)?+raw.raidTime:null,
+    totalPoints:Number.isFinite(+raw.totalPoints)?+raw.totalPoints:0,
+    personalPoints:Number.isFinite(+raw.personalPoints)?+raw.personalPoints:0,
+    percentage:Number.isFinite(+raw.percentage)?+raw.percentage:0,
+    personalDeaths:Number.isFinite(+raw.personalDeaths)?+raw.personalDeaths:0,
+    specialLootInOwnName:!!raw.specialLootInOwnName,
+    specialLootEntries:Array.isArray(raw.specialLootEntries)?raw.specialLootEntries.map(normalizeSpecialLootEntry):[],
+    specialLootValue:Number.isFinite(+raw.specialLootValue)?+raw.specialLootValue:0,
+    regularLootValue:Number.isFinite(+raw.regularLootValue)?+raw.regularLootValue:0,
+    lootList:Array.isArray(raw.lootList)?raw.lootList.map(normalizeLootEntry):[]
+  };
+}
+
+// Current data-source adapter. This is the only raid-loading function that knows
+// about the Python /api/raids endpoint. It can later be replaced by a browser
+// filesystem adapter without changing filtering, stats, tables, or charts.
+async function loadRaids(){
+  const res=await fetch("/api/raids?ts="+Date.now(),{cache:"no-store"});
+  const payload=await res.json();
+  if(!res.ok)throw new Error(payload.error||"Unable to load");
+  return {
+    raids:(payload.records||[]).map(normalizeRaid),
+    meta:{
+      recordCount:payload.recordCount??(payload.records||[]).length,
+      skippedLines:payload.skippedLines??0,
+      source:payload.source??"",
+      screenshotInfo:payload.screenshotInfo||{}
+    }
+  };
+}
+
+function renderDashboard(){
+  populate();
+  renderStats();
+  render();
+}
+
+async function loadData(){try{if(!(await ensureSetup()))return;$("liveText").textContent="Refreshing…";const loaded=await loadRaids();DATA=loaded.raids;$("source").textContent=".runelite\\raid-data-tracker\\cox\\raid_tracker_data.log";
+    const si=loaded.meta.screenshotInfo||{};
     const account=(SETUP&&SETUP.account)||si.inferredAccount||"not selected";
     const diag=`Screenshots: account ${account} · ${si.screenshotFolders||0} Boss Kills folder(s) · ${si.screenshotsIndexed||0} image(s) · ${si.screenshotsMatched||0}/${si.personalPurples||0} personal purples matched`;
     $("shotDiagnostics").textContent=diag;
     $("shotDiagnostics").classList.toggle("warn",(si.personalPurples||0)>0 && (si.screenshotsMatched||0)===0);
-    populate();renderStats();render();$("liveText").textContent="Live · updated "+new Date().toLocaleTimeString();$("error").hidden=true}catch(e){$("error").textContent=e.message;$("error").hidden=false;$("liveText").textContent="Data error"}}
+    renderDashboard();$("liveText").textContent="Live · updated "+new Date().toLocaleTimeString();$("error").hidden=true}catch(e){$("error").textContent=e.message;$("error").hidden=false;$("liveText").textContent="Data error"}}
 function filtered(){const q=$("search").value.trim().toLowerCase(),p=$("player").value,sp=$("special").value,sz=$("size").value,mode=$("mode").value,from=$("dateFrom").value,to=$("dateTo").value,only=$("specialOnly").checked;
 return DATA.filter(r=>{const e=r.specialLootEntries||[],hay=[r.kc,...e.flatMap(x=>[x.name,x.receiver]),...(r.lootList||[]).map(x=>x.name)].join(" ").toLowerCase();if(q&&!hay.includes(q))return false;if(p&&!e.some(x=>x.receiver===p))return false;if(sp&&!e.some(x=>x.name===sp))return false;if(sz&&String(r.teamSize)!==sz)return false;if(mode==="cm"&&!r.challengeMode)return false;if(mode==="reg"&&r.challengeMode)return false;if(only&&!e.length)return false;if(from&&dateOnly(r.date)<from)return false;if(to&&dateOnly(r.date)>to)return false;return true}).sort((a,b)=>{let av=a[state.sortKey],bv=b[state.sortKey];if(typeof av==="string"||typeof bv==="string")return String(av||"").localeCompare(String(bv||""))*state.sortDir;return((+av||0)-(+bv||0))*state.sortDir})}
 function specialHtml(e){return e.length?e.map(x=>`<div class="loot-with-icon ${x.kind==="kit"?"kit":x.kind==="dust"?"dust":"purple"}">${lootIconHtml(x.name,true)}<span>${esc(x.name)}</span></div>`).join(""):'<span class="muted">—</span>'}
