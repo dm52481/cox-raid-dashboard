@@ -1,3 +1,9 @@
+## v50 — Purple History Height Fit
+
+- On desktop, Purple History now stretches from the bottom of the dry-streak cards to the bottom edge of the Purple Luck/Distribution card.
+- If Purple History contains more rows than fit in that space, the table scrolls inside the card instead of increasing the Purple Tracking section height.
+- Narrow layouts retain the existing full-width Purple History placement below the tracking cards.
+
 # CoX Raid Dashboard
 
 ## v49 — Purple History Layout

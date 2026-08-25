@@ -262,16 +262,18 @@ img[data-wiki-icon].icon-load-failed{visibility:hidden}
 .history-table .history-loot-col,.history-table .history-loot-icon{text-align:center;width:46px;min-width:46px}
 .history-table .history-loot-icon .loot-icon{width:30px;height:30px;object-fit:contain;vertical-align:middle}
 
+/* v50: On desktop, the right side is a single column whose height matches Purple Luck.
+   Dry-streak cards keep their natural height; Purple History flexes into exactly the
+   remaining vertical space and scrolls internally if its rows exceed that space. */
 @media (min-width:1151px){
-  .purple-tracking-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:
-    "luck current longest"
-    "luck history history";
-  }
-  .purple-luck-panel{grid-area:luck}
-  .current-dry-panel{grid-area:current}
-  .longest-dry-panel{grid-area:longest}
-  .purple-history-panel{grid-area:history;min-width:0}
+  .purple-tracking-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch}
+  .purple-luck-panel{height:100%}
+  .purple-tracking-side{min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;gap:10px}
+  .purple-dry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;flex:0 0 auto}
+  .purple-history-panel{min-width:0;min-height:0;flex:1 1 0;display:flex;flex-direction:column;overflow:hidden}
+  .purple-history-panel .history-wrap{min-height:0;max-height:none;flex:1 1 auto;overflow:auto}
 }
 @media (max-width:1150px){
+  .purple-tracking-side,.purple-dry-grid{display:contents}
   .purple-history-panel{grid-column:1 / -1}
 }
