@@ -79,24 +79,12 @@
       </table>
     </div>
 
-    <div class="preview-panel">
-      <h3>Rolling performance</h3>
-      <div class="rolling-tabs">
-        <button class="rolling-tab active" data-rolling-size="all">Any size</button>
-        <button class="rolling-tab" data-rolling-size="1">1</button>
-        <button class="rolling-tab" data-rolling-size="2">2</button>
-        <button class="rolling-tab" data-rolling-size="3">3</button>
-        <button class="rolling-tab" data-rolling-size="4">4</button>
-        <button class="rolling-tab" data-rolling-size="5">5</button>
-      </div>
-      <table class="small-table"><thead><tr><th>Window</th><th>Avg time</th><th>Avg pts</th><th>Pts/hr</th><th>Purples</th></tr></thead><tbody id="rollingBody"></tbody></table>
-    </div>
   </div>
 
   <div class="stats-group-title">Purple Tracking</div>
   <div class="stats-group-note">Purple = CoX unique only; kit/dust excluded &nbsp;•&nbsp; Expected: 1 purple every 860,000 points</div>
-  <div class="preview-grid">
-    <div class="preview-panel">
+  <div class="preview-grid purple-tracking-grid">
+    <div class="preview-panel purple-luck-panel">
       <h3>Purple luck</h3>
       <div class="mini-grid">
         <div class="mini-card">
@@ -127,7 +115,7 @@
       </div>
     </div>
 
-    <div class="preview-panel">
+    <div class="preview-panel current-dry-panel">
       <h3>Current personal dry streak</h3>
 
       <div class="dry-row">
@@ -160,7 +148,7 @@
       </div>
     </div>
 
-    <div class="preview-panel">
+    <div class="preview-panel longest-dry-panel">
       <h3>Longest points dry streak</h3>
 
       <div class="dry-row">
@@ -194,11 +182,11 @@
     </div>
 
 
-    <div class="preview-panel full">
+    <div class="preview-panel purple-history-panel">
       <h3>Purple history</h3>
       <div class="history-wrap">
         <table class="history-table">
-          <thead><tr><th></th><th>Date</th><th>Loot</th><th>Receiver</th><th class="num">KC</th><th class="num">Size</th><th>Mode</th><th class="num">Personal pts</th><th>Dry before drop</th><th>Screenshot</th></tr></thead>
+          <thead><tr><th>Date</th><th class="history-loot-col">Loot</th><th>Receiver</th><th class="num">KC</th><th class="num">Size</th><th>Mode</th><th class="num">Personal pts</th><th>Dry before drop</th><th>Screenshot</th></tr></thead>
           <tbody id="purpleHistoryBody"></tbody>
         </table>
       </div>

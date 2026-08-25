@@ -5,7 +5,7 @@ let RAID_CACHE=null;
 let SCREENSHOT_CACHE=null;
 const SCREENSHOT_OBJECT_URLS=new Map();
 let DATA=[];
-const $=id=>document.getElementById(id);const state={sortKey:"date",sortDir:-1};const playerLootState={sortKey:"purples",sortDir:-1};let statsPeriod="all";let rollingTeamSize="all";let statsMode="all";let purpleReceiver="all";
+const $=id=>document.getElementById(id);const state={sortKey:"date",sortDir:-1};const playerLootState={sortKey:"purples",sortDir:-1};let statsPeriod="all";let statsMode="all";let purpleReceiver="all";
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmtNum(n){return Number.isFinite(+n)?Math.round(+n).toLocaleString():"—"}
 function fmtGp(n){if(!Number.isFinite(+n)||+n<=0)return"—";let v=+n;if(v>=1e9)return(v/1e9).toFixed(2)+"b";if(v>=1e6)return(v/1e6).toFixed(2)+"m";if(v>=1e3)return(v/1e3).toFixed(1)+"k";return Math.round(v).toLocaleString()}
@@ -748,16 +748,6 @@ function renderStats(){
     return `<tr><td>${label}</td><td>${s.length}</td><td>${fmtTime(at)}</td><td>${fmtNum(avgOverall)}</td><td>${fmtNum(av)}</td><td>${fmtNum(pph)}</td><td>${avgPct.toFixed(1)}%</td><td>${p}</td><td class="${purpleDelta>=0?"ahead":"behind"}">${purpleDeltaText}</td></tr>`;
   }).join("");
 
-  const rollingRows=rollingTeamSize==="all"?rows:rows.filter(r=>+r.teamSize===+rollingTeamSize);
-  $("rollingBody").innerHTML=[10,25,50].map(n=>{
-    const s=rollingRows.slice(-n);
-    if(!s.length)return `<tr><td>Last ${n}</td><td>—</td><td>—</td><td>—</td><td>0</td></tr>`;
-    const at=s.reduce((x,r)=>x+(+r.raidTime||0),0)/s.length;
-    const av=s.reduce((x,r)=>x+(+r.personalPoints||0),0)/s.length;
-    const pph=weightedPersonalPointsPerHour(s);
-    const p=s.reduce((x,r)=>x+(r.specialLootEntries||[]).filter(isPurpleEntry).length,0);
-    return `<tr><td>Last ${Math.min(n,s.length)}</td><td>${fmtTime(at)}</td><td>${fmtNum(av)}</td><td>${fmtNum(pph)}</td><td>${p}</td></tr>`;
-  }).join("");
 
   const dm=new Map();
   for(const r of rows)for(const x of(r.specialLootEntries||[]))if(isPurpleEntry(x))dm.set(x.name,(dm.get(x.name)||0)+1);
@@ -779,9 +769,8 @@ function renderStats(){
   for(const r of rows)for(const x of(r.specialLootEntries||[]))if(isPurpleEntry(x))hist.push({r,x});
   hist.sort((a,b)=>(+b.r.date||0)-(+a.r.date||0));
   $("purpleHistoryBody").innerHTML=hist.length?hist.map(({r,x})=>`<tr>
-    <td>${lootIconHtml(x.name,true)}</td>
     <td>${fmtDate(r.date)}</td>
-    <td class="history-item purple-text">${esc(x.name)}</td>
+    <td class="history-loot-icon">${lootIconHtml(x.name,false)}</td>
     <td>${r.specialLootInOwnName?`<span class="own-drop-badge">${esc(x.receiver||"Unknown")}</span>`:esc(x.receiver||"Unknown")}</td>
     <td class="num">${fmtNum(r.kc)}</td>
     <td class="num">${fmtNum(r.teamSize)}</td>
@@ -789,7 +778,7 @@ function renderStats(){
     <td class="num">${fmtNum(r.personalPoints)}</td>
     <td>${r.specialLootInOwnName && dryBefore.has(r)?`${fmtNum(dryBefore.get(r).raids)} raids / ${fmtNum(dryBefore.get(r).points)} pts`:"—"}</td>
     <td>${screenshotCell(x)}</td>
-  </tr>`).join(""):'<tr><td colspan="10" class="muted">No purples in this period.</td></tr>';
+  </tr>`).join(""):'<tr><td colspan="9" class="muted">No purples in this period.</td></tr>';
 
   const pm=new Map();
   for(const r of rows)for(const x of(r.specialLootEntries||[])){
@@ -938,12 +927,6 @@ document.querySelectorAll("[data-period]").forEach(btn=>btn.addEventListener("cl
   renderStats();
 }));
 ["statsDateFrom","statsDateTo","statsRaidCount"].forEach(id=>$(id).addEventListener("input",()=>{if(statsPeriod==="customDates"||statsPeriod==="customRaids")renderStats()}));
-
-document.querySelectorAll("[data-rolling-size]").forEach(btn=>btn.addEventListener("click",()=>{
-  rollingTeamSize=btn.dataset.rollingSize;
-  document.querySelectorAll("[data-rolling-size]").forEach(b=>b.classList.toggle("active",b===btn));
-  renderStats();
-}));
 
 
 document.addEventListener("error",e=>{

@@ -1,5 +1,20 @@
 # CoX Raid Dashboard
 
+## v49 — Purple History Layout
+
+Dashboard updates in v49:
+
+- Replaced Purple History loot-name text with the corresponding OSRS Wiki item icon; the item name remains available as the image tooltip/accessible title.
+- On wide layouts, Purple History now sits beneath the two dry-streak cards and beside the taller Purple Luck/distribution panel.
+- When the available width is too small for that arrangement, Purple History automatically moves below the Purple Tracking cards.
+
+## v48 — Performance Cleanup
+
+Dashboard updates in v48:
+
+- Removed the redundant Rolling Performance table.
+- Purple Tracking panels now size to their own content, keeping the dry-streak cards compact instead of stretching to match Purple Luck.
+
 A browser-only Chambers of Xeric analytics dashboard for RuneLite `raid-data-tracker` data and local RuneLite Boss Kills screenshots.
 
 ## v47 — Purple Tracking Layout Update
