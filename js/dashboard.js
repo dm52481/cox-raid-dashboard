@@ -729,9 +729,12 @@ function renderStats(){
   $("pointsDrySoloRaids").textContent=`${fmtNum(ld.soloRaids)} raids`;
   $("pointsDrySoloPersonal").textContent=fmtNum(ld.soloPersonalPoints);
 
-  $("teamPerfBody").innerHTML=[1,2,3,4,5].map(size=>{
-    const s=rows.filter(r=>+r.teamSize===size);
-    if(!s.length)return `<tr><td>${size}</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0</td><td>—</td></tr>`;
+  const teamPerformanceGroups=[
+    {label:"Any size",records:rows},
+    ...[1,2,3,4,5].map(size=>({label:String(size),records:rows.filter(r=>+r.teamSize===size)}))
+  ];
+  $("teamPerfBody").innerHTML=teamPerformanceGroups.map(({label,records:s})=>{
+    if(!s.length)return `<tr><td>${label}</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0</td><td>—</td></tr>`;
     const at=s.reduce((x,r)=>x+(+r.raidTime||0),0)/s.length;
     const avgOverall=s.reduce((x,r)=>x+(+r.totalPoints||0),0)/s.length;
     const av=s.reduce((x,r)=>x+(+r.personalPoints||0),0)/s.length;
@@ -742,7 +745,7 @@ function renderStats(){
     const expected=overallPoints/860000;
     const purpleDelta=p-expected;
     const purpleDeltaText=`${purpleDelta>=0?"+":""}${purpleDelta.toFixed(2)}`;
-    return `<tr><td>${size}</td><td>${s.length}</td><td>${fmtTime(at)}</td><td>${fmtNum(avgOverall)}</td><td>${fmtNum(av)}</td><td>${fmtNum(pph)}</td><td>${avgPct.toFixed(1)}%</td><td>${p}</td><td class="${purpleDelta>=0?"ahead":"behind"}">${purpleDeltaText}</td></tr>`;
+    return `<tr><td>${label}</td><td>${s.length}</td><td>${fmtTime(at)}</td><td>${fmtNum(avgOverall)}</td><td>${fmtNum(av)}</td><td>${fmtNum(pph)}</td><td>${avgPct.toFixed(1)}%</td><td>${p}</td><td class="${purpleDelta>=0?"ahead":"behind"}">${purpleDeltaText}</td></tr>`;
   }).join("");
 
   const rollingRows=rollingTeamSize==="all"?rows:rows.filter(r=>+r.teamSize===+rollingTeamSize);

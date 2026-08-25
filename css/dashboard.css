@@ -250,3 +250,9 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top;t
 
 /* Hide only Wiki item icons that fail to load; local screenshots are unaffected. */
 img[data-wiki-icon].icon-load-failed{visibility:hidden}
+
+/* v47 purple tracking consolidation */
+.stats-group-note{color:var(--muted);font-size:12px;margin:-3px 0 8px}
+.distribution-heading{font-size:12px;font-weight:700;color:var(--text);margin-bottom:3px}
+.purple-distribution-wrap{overflow-x:auto}
+.purple-distribution-section .purple-receiver-filter{margin-top:8px}

@@ -31,7 +31,7 @@
 
 
 <section class="stats-section">
-  <div class="stats-title"><h2>Stats</h2><div class="stats-note">Purple = CoX unique only; kit/dust excluded</div></div>
+  <div class="stats-title"><h2>Stats</h2></div>
 
   <div class="stats-mode-bar">
     <button class="period-btn active" data-stats-mode="all" type="button">All</button>
@@ -94,6 +94,7 @@
   </div>
 
   <div class="stats-group-title">Purple Tracking</div>
+  <div class="stats-group-note">Purple = CoX unique only; kit/dust excluded &nbsp;•&nbsp; Expected: 1 purple every 860,000 points</div>
   <div class="preview-grid">
     <div class="preview-panel">
       <h3>Purple luck</h3>
@@ -107,6 +108,21 @@
           <div class="label">Overall</div><div class="value" id="luckOverall">—</div>
           <div class="stat-sub" id="luckOverallDetail">—</div>
           <div class="stat-sub" id="luckOverallPoints">—</div>
+        </div>
+      </div>
+      <div class="stat-break"></div>
+      <div class="purple-distribution-section">
+        <div class="distribution-heading">Purple distribution</div>
+        <div class="stat-sub">Expected uses the drop weighting active on each purple's raid date.</div>
+        <div class="purple-receiver-filter">
+          <label for="purpleReceiverSelect">Receiver</label>
+          <select id="purpleReceiverSelect"></select>
+        </div>
+        <div class="purple-distribution-wrap">
+          <table class="small-table purple-distribution-table">
+            <thead><tr><th>Item</th><th>Received</th><th>Expected</th><th>+/-</th></tr></thead>
+            <tbody id="purpleDistribution"></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -177,18 +193,6 @@
       </div>
     </div>
 
-    <div class="preview-panel">
-      <h3>Purple distribution</h3>
-      <div class="stat-sub">Expected uses the drop weighting active on each purple's raid date.</div>
-      <div class="purple-receiver-filter">
-        <label for="purpleReceiverSelect">Receiver</label>
-        <select id="purpleReceiverSelect"></select>
-      </div>
-      <table class="small-table purple-distribution-table">
-        <thead><tr><th>Item</th><th>Received</th><th>Expected</th><th>+/-</th></tr></thead>
-        <tbody id="purpleDistribution"></tbody>
-      </table>
-    </div>
 
     <div class="preview-panel full">
       <h3>Purple history</h3>

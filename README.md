@@ -2,9 +2,15 @@
 
 A browser-only Chambers of Xeric analytics dashboard for RuneLite `raid-data-tracker` data and local RuneLite Boss Kills screenshots.
 
-## v44 — RuneLite Root + Screenshots
+## v47 — Purple Tracking Layout Update
 
 This version remains a static GitHub Pages site: no Python server, Windows executable, installer, backend API, or hosted raid/screenshot storage is required.
+
+Dashboard updates in v47:
+
+- Purple distribution is now integrated into the **Purple luck** panel.
+- Purple Tracking includes a compact legend clarifying CoX uniques and the expected rate of one purple per 860,000 points.
+- Team-size performance includes an **Any size** aggregate row before the individual team sizes.
 
 ### Recommended folder
 
@@ -69,7 +75,10 @@ All folder access is user-initiated and read-only. Raid-log contents and screens
 
 ```text
 index.html
+css/
+  dashboard.css
 js/
+  dashboard.js
   filesystem.js
   persistence.js
   raid-parser.js
