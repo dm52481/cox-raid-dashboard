@@ -684,36 +684,36 @@ function dryBeforePurpleMap(records){
 }
 
 const ROOM_PB_DEFS=[
-  {key:"upperTime",label:"Upper",level:true,glyph:"U"},
-  {key:"middleTime",label:"Middle",level:true,glyph:"M"},
-  {key:"lowerTime",label:"Lower",level:true,glyph:"L"},
-  {key:"tektonTime",label:"Tekton",icon:"Tekton"},
-  {key:"crabsTime",label:"Crabs",icon:"Jewelled Crab"},
-  {key:"iceDemonTime",label:"Ice Demon",icon:"Ice demon"},
-  {key:"shamansTime",label:"Shamans",icon:"Lizardman shaman"},
-  {key:"vanguardsTime",label:"Vanguards",icon:"Vanguard"},
-  {key:"thievingTime",label:"Thieving",icon:"Cavern grub"},
-  {key:"vespulaTime",label:"Vespula",icon:"Vespula"},
-  {key:"mysticsTime",label:"Mystics",icon:"Skeletal Mystic"},
-  {key:"tightropeTime",label:"Tightrope",icon:"Keystone crystal"},
-  {key:"guardiansTime",label:"Guardians",icon:"Guardian (Chambers of Xeric)"},
-  {key:"vasaTime",label:"Vasa",icon:"Vasa Nistirio"},
-  {key:"muttadilesTime",label:"Muttadiles",icon:"Muttadile"}
+  {key:"upperTime",label:"Upper"},
+  {key:"middleTime",label:"Middle"},
+  {key:"lowerTime",label:"Lower"},
+  {key:"tektonTime",label:"Tekton"},
+  {key:"crabsTime",label:"Crabs"},
+  {key:"iceDemonTime",label:"Ice Demon"},
+  {key:"shamansTime",label:"Shamans"},
+  {key:"vanguardsTime",label:"Vanguards"},
+  {key:"thievingTime",label:"Thieving"},
+  {key:"vespulaTime",label:"Vespula"},
+  {key:"mysticsTime",label:"Mystics"},
+  {key:"tightropeTime",label:"Tightrope"},
+  {key:"guardiansTime",label:"Guardians"},
+  {key:"vasaTime",label:"Vasa"},
+  {key:"muttadilesTime",label:"Muttadiles"}
 ];
-function roomPbIcon(def){
-  if(def.level)return `<span class="room-pb-level-icon" aria-hidden="true">${def.glyph}</span>`;
-  return `<span class="room-pb-icon-wrap"><img class="room-pb-icon" data-wiki-icon src="${wikiIconUrl(def.icon)}" alt="" title="${esc(def.label)}" loading="lazy"><span class="room-pb-icon-fallback" aria-hidden="true">${esc(def.label.slice(0,1))}</span></span>`;
-}
 function renderRoomPbs(baseRows){
   const rows=roomPbTeamSize==="any"?baseRows:baseRows.filter(r=>+r.teamSize===+roomPbTeamSize);
   const modeLabel=statsMode==="cm"?"CM":statsMode==="reg"?"Regular":"All";
   const teamLabel=roomPbTeamSize==="any"?"Any size":`${roomPbTeamSize}-man`;
   $("roomPbContext").textContent=`${modeLabel} · ${teamLabel}`;
   $("roomPbGrid").innerHTML=ROOM_PB_DEFS.map(def=>{
-    const valid=rows.filter(r=>Number.isFinite(+r[def.key])&&+r[def.key]>0);
-    const best=valid.length?[...valid].sort((a,b)=>+a[def.key]-+b[def.key])[0]:null;
+    let best=null;
+    for(const raid of rows){
+      const t=Number(raid[def.key]);
+      if(!Number.isFinite(t)||t<=0)continue;
+      if(!best || t<Number(best[def.key]) || (t===Number(best[def.key]) && (+raid.date||0)<(+best.date||0)))best=raid;
+    }
     const detail=best?`KC ${fmtNum(best.kc)} · ${fmtNum(best.teamSize)}-man${statsMode==="all"?` · ${best.challengeMode?"CM":"Reg"}`:""}`:"No recorded time";
-    return `<div class="room-pb-item">${roomPbIcon(def)}<div class="room-pb-copy"><div class="room-pb-name">${esc(def.label)}</div><div class="room-pb-time">${best?fmtTime(best[def.key]):"—"}</div><div class="stat-sub">${detail}</div></div></div>`;
+    return `<div class="room-pb-row"><div class="room-pb-name">${esc(def.label)}</div><div class="room-pb-time">${best?fmtTime(best[def.key]):"—"}</div><div class="room-pb-detail">${detail}</div></div>`;
   }).join("");
 }
 

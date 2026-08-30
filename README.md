@@ -147,3 +147,9 @@ For initial setup, set **Repository Settings → Pages → Build and deployment 
 ### v46 security adjustment
 
 v46 restores OSRS Wiki item icons while retaining the v45 CSP hardening. Only `https://oldschool.runescape.wiki` is added to `img-src`; `connect-src` remains `none`, and third-party scripts/styles are still prohibited.
+
+
+## v52
+- Compacts Room / Level PBs into one row-based table with no icons.
+- Forces a one-time raid cache rebuild so room/level PBs are calculated from every cached raid, not only newly appended raids.
+- Room PB selection uses the minimum valid positive time in the active Stats mode/period and selected team size.

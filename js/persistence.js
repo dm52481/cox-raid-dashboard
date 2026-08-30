@@ -11,7 +11,7 @@
   const DIRECTORY_KEY='runeLiteDirectory';
   const CACHE_KEY='raidCache';
   const SCREENSHOT_CACHE_KEY='screenshotCache';
-  const CACHE_FORMAT_VERSION=1;
+  const CACHE_FORMAT_VERSION=2;
   const SCREENSHOT_CACHE_FORMAT_VERSION=1;
 
   function supported(){return typeof globalThis.indexedDB!=='undefined';}
