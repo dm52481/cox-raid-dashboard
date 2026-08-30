@@ -277,3 +277,26 @@ img[data-wiki-icon].icon-load-failed{visibility:hidden}
   .purple-tracking-side,.purple-dry-grid{display:contents}
   .purple-history-panel{grid-column:1 / -1}
 }
+
+
+/* v51: room / level personal bests */
+.best-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.best-item{background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:10px;min-width:0}
+.best-item .label{font-size:11px;color:var(--muted)}
+.best-item .value{font-size:20px;font-weight:700;margin-top:2px}
+.room-pb-section{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.room-pb-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:8px}
+.room-pb-title{font-weight:700;font-size:13px}
+.room-pb-team-tiles{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 9px}
+.room-pb-team-tiles .period-btn{padding:5px 9px;min-width:34px;text-align:center}
+.room-pb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.room-pb-item{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:7px;min-width:0}
+.room-pb-copy{min-width:0;flex:1}
+.room-pb-name{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-pb-time{font-size:17px;font-weight:700;line-height:1.2}
+.room-pb-icon-wrap{position:relative;width:30px;height:30px;display:grid;place-items:center;flex:0 0 30px}
+.room-pb-icon{position:relative;z-index:1;max-width:30px;max-height:30px;object-fit:contain}
+.room-pb-icon-fallback,.room-pb-level-icon{width:30px;height:30px;border:1px solid var(--border);border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:12px;color:var(--muted);background:#171b22;flex:0 0 30px}
+.room-pb-icon-fallback{position:absolute;inset:0;z-index:0}
+.room-pb-icon.icon-load-failed{visibility:hidden}
+@media(max-width:1250px){.room-pb-grid{grid-template-columns:1fr}.best-grid{grid-template-columns:1fr}}

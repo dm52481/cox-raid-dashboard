@@ -6,6 +6,8 @@
 
 # CoX Raid Dashboard
 
+> v51 adds Room / Level PBs to Personal Bests, including Upper/Middle/Lower and encounter-specific times. The PBs inherit the Stats mode/period and have local Any/1/2/3/4/5 team-size tiles.
+
 ## v49 — Purple History Layout
 
 Dashboard updates in v49:

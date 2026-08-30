@@ -5,7 +5,7 @@ let RAID_CACHE=null;
 let SCREENSHOT_CACHE=null;
 const SCREENSHOT_OBJECT_URLS=new Map();
 let DATA=[];
-const $=id=>document.getElementById(id);const state={sortKey:"date",sortDir:-1};const playerLootState={sortKey:"purples",sortDir:-1};let statsPeriod="all";let statsMode="all";let purpleReceiver="all";
+const $=id=>document.getElementById(id);const state={sortKey:"date",sortDir:-1};const playerLootState={sortKey:"purples",sortDir:-1};let statsPeriod="all";let statsMode="all";let purpleReceiver="all";let roomPbTeamSize="any";
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmtNum(n){return Number.isFinite(+n)?Math.round(+n).toLocaleString():"—"}
 function fmtGp(n){if(!Number.isFinite(+n)||+n<=0)return"—";let v=+n;if(v>=1e9)return(v/1e9).toFixed(2)+"b";if(v>=1e6)return(v/1e6).toFixed(2)+"m";if(v>=1e3)return(v/1e3).toFixed(1)+"k";return Math.round(v).toLocaleString()}
@@ -51,6 +51,21 @@ function normalizeRaid(raw={}){
     teamSize:Number.isFinite(+raw.teamSize)?+raw.teamSize:null,
     challengeMode:!!raw.challengeMode,
     raidTime:Number.isFinite(+raw.raidTime)?+raw.raidTime:null,
+    upperTime:Number.isFinite(+raw.upperTime)?+raw.upperTime:null,
+    middleTime:Number.isFinite(+raw.middleTime)?+raw.middleTime:null,
+    lowerTime:Number.isFinite(+raw.lowerTime)?+raw.lowerTime:null,
+    shamansTime:Number.isFinite(+raw.shamansTime)?+raw.shamansTime:null,
+    vasaTime:Number.isFinite(+raw.vasaTime)?+raw.vasaTime:null,
+    vanguardsTime:Number.isFinite(+raw.vanguardsTime)?+raw.vanguardsTime:null,
+    mysticsTime:Number.isFinite(+raw.mysticsTime)?+raw.mysticsTime:null,
+    tektonTime:Number.isFinite(+raw.tektonTime)?+raw.tektonTime:null,
+    muttadilesTime:Number.isFinite(+raw.muttadilesTime)?+raw.muttadilesTime:null,
+    guardiansTime:Number.isFinite(+raw.guardiansTime)?+raw.guardiansTime:null,
+    vespulaTime:Number.isFinite(+raw.vespulaTime)?+raw.vespulaTime:null,
+    iceDemonTime:Number.isFinite(+raw.iceDemonTime)?+raw.iceDemonTime:null,
+    thievingTime:Number.isFinite(+raw.thievingTime)?+raw.thievingTime:null,
+    tightropeTime:Number.isFinite(+raw.tightropeTime)?+raw.tightropeTime:null,
+    crabsTime:Number.isFinite(+raw.crabsTime)?+raw.crabsTime:null,
     totalPoints:Number.isFinite(+raw.totalPoints)?+raw.totalPoints:0,
     personalPoints:Number.isFinite(+raw.personalPoints)?+raw.personalPoints:0,
     percentage:Number.isFinite(+raw.percentage)?+raw.percentage:0,
@@ -668,6 +683,40 @@ function dryBeforePurpleMap(records){
   return out;
 }
 
+const ROOM_PB_DEFS=[
+  {key:"upperTime",label:"Upper",level:true,glyph:"U"},
+  {key:"middleTime",label:"Middle",level:true,glyph:"M"},
+  {key:"lowerTime",label:"Lower",level:true,glyph:"L"},
+  {key:"tektonTime",label:"Tekton",icon:"Tekton"},
+  {key:"crabsTime",label:"Crabs",icon:"Jewelled Crab"},
+  {key:"iceDemonTime",label:"Ice Demon",icon:"Ice demon"},
+  {key:"shamansTime",label:"Shamans",icon:"Lizardman shaman"},
+  {key:"vanguardsTime",label:"Vanguards",icon:"Vanguard"},
+  {key:"thievingTime",label:"Thieving",icon:"Cavern grub"},
+  {key:"vespulaTime",label:"Vespula",icon:"Vespula"},
+  {key:"mysticsTime",label:"Mystics",icon:"Skeletal Mystic"},
+  {key:"tightropeTime",label:"Tightrope",icon:"Keystone crystal"},
+  {key:"guardiansTime",label:"Guardians",icon:"Guardian (Chambers of Xeric)"},
+  {key:"vasaTime",label:"Vasa",icon:"Vasa Nistirio"},
+  {key:"muttadilesTime",label:"Muttadiles",icon:"Muttadile"}
+];
+function roomPbIcon(def){
+  if(def.level)return `<span class="room-pb-level-icon" aria-hidden="true">${def.glyph}</span>`;
+  return `<span class="room-pb-icon-wrap"><img class="room-pb-icon" data-wiki-icon src="${wikiIconUrl(def.icon)}" alt="" title="${esc(def.label)}" loading="lazy"><span class="room-pb-icon-fallback" aria-hidden="true">${esc(def.label.slice(0,1))}</span></span>`;
+}
+function renderRoomPbs(baseRows){
+  const rows=roomPbTeamSize==="any"?baseRows:baseRows.filter(r=>+r.teamSize===+roomPbTeamSize);
+  const modeLabel=statsMode==="cm"?"CM":statsMode==="reg"?"Regular":"All";
+  const teamLabel=roomPbTeamSize==="any"?"Any size":`${roomPbTeamSize}-man`;
+  $("roomPbContext").textContent=`${modeLabel} · ${teamLabel}`;
+  $("roomPbGrid").innerHTML=ROOM_PB_DEFS.map(def=>{
+    const valid=rows.filter(r=>Number.isFinite(+r[def.key])&&+r[def.key]>0);
+    const best=valid.length?[...valid].sort((a,b)=>+a[def.key]-+b[def.key])[0]:null;
+    const detail=best?`KC ${fmtNum(best.kc)} · ${fmtNum(best.teamSize)}-man${statsMode==="all"?` · ${best.challengeMode?"CM":"Reg"}`:""}`:"No recorded time";
+    return `<div class="room-pb-item">${roomPbIcon(def)}<div class="room-pb-copy"><div class="room-pb-name">${esc(def.label)}</div><div class="room-pb-time">${best?fmtTime(best[def.key]):"—"}</div><div class="stat-sub">${detail}</div></div></div>`;
+  }).join("");
+}
+
 function renderStats(){
   const rows=statsRows();
 
@@ -690,6 +739,7 @@ function renderStats(){
   $("pbFastestCmDetail").textContent=pbDetail(fastestCm);
   $("pbTeamPoints").textContent=highTeamPts?fmtNum(highTeamPts.totalPoints):"—";
   $("pbTeamPointsDetail").textContent=pbDetail(highTeamPts);
+  renderRoomPbs(rows);
 
   const pp=rows.reduce((s,r)=>s+(+r.personalPoints||0),0);
   const tp=rows.reduce((s,r)=>s+(+r.totalPoints||0),0);
@@ -908,6 +958,12 @@ document.querySelectorAll("[data-player-sort]").forEach(th=>th.addEventListener(
     playerLootState.sortDir=key==="player"?1:-1;
   }
   renderPlayerLootStats();
+}));
+
+document.querySelectorAll("[data-room-pb-team]").forEach(btn=>btn.addEventListener("click",()=>{
+  roomPbTeamSize=btn.dataset.roomPbTeam;
+  document.querySelectorAll("[data-room-pb-team]").forEach(b=>b.classList.toggle("active",b===btn));
+  renderStats();
 }));
 
 document.querySelectorAll("[data-stats-mode]").forEach(btn=>btn.addEventListener("click",()=>{
