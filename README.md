@@ -153,3 +153,8 @@ v46 restores OSRS Wiki item icons while retaining the v45 CSP hardening. Only `h
 - Compacts Room / Level PBs into one row-based table with no icons.
 - Forces a one-time raid cache rebuild so room/level PBs are calculated from every cached raid, not only newly appended raids.
 - Room PB selection uses the minimum valid positive time in the active Stats mode/period and selected team size.
+
+### v53 layout update
+- Personal Best summary cards and Room / Level PBs now sit side-by-side on wide screens.
+- Team-size Performance moved to a full-width card directly below Personal Bests.
+- The PB sections stack vertically on narrower screens.

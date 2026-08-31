@@ -297,3 +297,18 @@ img[data-wiki-icon].icon-load-failed{visibility:hidden}
 .room-pb-detail{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1250px){.best-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.room-pb-row{grid-template-columns:minmax(82px,1fr) 48px minmax(95px,1.2fr);gap:6px;padding:5px 6px}.room-pb-detail{font-size:9px}}
+
+/* v53: Personal Best summary and Room / Level PBs share a horizontal row;
+   Team-size performance sits beneath them at full width. */
+.performance-grid{grid-template-columns:1fr}
+.personal-bests-panel{min-width:0}
+.personal-bests-layout{display:grid;grid-template-columns:minmax(320px,.9fr) minmax(430px,1.35fr);gap:14px;align-items:start}
+.personal-bests-summary,.room-pb-section{min-width:0}
+.personal-bests-summary h3{margin-top:0}
+.personal-bests-layout .room-pb-section{margin-top:0;padding-top:0;padding-left:14px;border-top:0;border-left:1px solid var(--border)}
+.personal-bests-layout .room-pb-heading{margin-top:1px}
+.team-performance-panel{grid-column:1 / -1}
+@media(max-width:1050px){
+  .personal-bests-layout{grid-template-columns:1fr}
+  .personal-bests-layout .room-pb-section{margin-top:12px;padding-top:12px;padding-left:0;border-top:1px solid var(--border);border-left:0}
+}
